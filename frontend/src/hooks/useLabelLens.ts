@@ -37,6 +37,8 @@ export function useLabelLens() {
   const [upload, setUpload] = useState<UploadStats | null>(null);
   const [candidates, setCandidates] = useState<{ for: string; items: OffProduct[]; loading: boolean; failed?: boolean } | null>(null);
   const [compare, setCompare] = useState<Subject[]>([]);
+  /** A photo with no barcode, handed to the on-device label reader. */
+  const [ocrRequest, setOcrRequest] = useState<{ id: number; file: File } | null>(null);
   const abort = useRef<AbortController | null>(null);
   const pendingMeta = useRef<{ clientHash: string; thumbnail?: string } | null>(null);
 
@@ -121,12 +123,9 @@ export function useLabelLens() {
       if (code && validBarcode(code) && !question.trim()) return scanBarcode(code);
 
       if (!apiConfigured) {
-        setError(new ApiError(
-          "NO_BARCODE_FOUND",
-          "No barcode in this photo. Reading the label text itself needs the AI reader, which isn't switched on. Photograph the barcode, type its number, or enter the values by hand.",
-          0,
-        ));
-        setPhase("error");
+        // No barcode and no AI reader: read the label text on the device instead.
+        setOcrRequest({ id: Date.now(), file });
+        setPhase("idle");
         return;
       }
 
@@ -232,6 +231,7 @@ export function useLabelLens() {
 
   return {
     rules, setRules, phase, scan, error, recent, upload, alternatives, compare,
+    ocrRequest, clearOcr: () => setOcrRequest(null),
     scanFile, scanBarcode, submitManual, confirm, runDemo, openRecent, openProduct, toggleCompare, reset, apiConfigured,
   };
 }

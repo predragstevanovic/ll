@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PenLine, RotateCcw, ScanBarcode } from "lucide-react";
+import { Camera, RotateCcw, ScanBarcode } from "lucide-react";
 import { useLabelLens } from "@/hooks/useLabelLens";
 import { hasKey, useT } from "@/lib/i18n";
 import { subjectKey } from "@/lib/subject";
@@ -26,6 +26,8 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
   const { t } = useT();
   const [scannerOpen, setScannerOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
+  const [manualKey, setManualKey] = useState(0);
+  const openManual = () => { setManualKey((k) => k + 1); setManualOpen(true); };
   const pending = ll.phase === "pending" || (ll.phase === "confirming" && ll.scan?.state === "PENDING_VERIFICATION");
   const { scanBarcode } = ll;
 
@@ -69,7 +71,7 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
                 onFile={ll.scanFile}
                 onBarcode={(c) => onCode(c)}
                 onScanCamera={() => setScannerOpen(true)}
-                onManual={() => setManualOpen(true)}
+                onManual={openManual}
                 onDemo={ll.runDemo}
               />
               {ll.error && (
@@ -85,7 +87,7 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
                   </div>
                   {NEEDS_MANUAL.has(ll.error.code) && (
                     <div className="mt-3 flex flex-wrap gap-2">
-                      <button onClick={() => setManualOpen(true)} className="btn-ghost h-10 px-4 text-[14px]"><PenLine className="size-4" /> {t("err.manual")}</button>
+                      <button onClick={openManual} className="btn-signal h-10 px-4 text-[14px]"><Camera className="size-4" /> {t("err.manual")}</button>
                       {ll.error.code !== "PRODUCT_NOT_FOUND" && (
                         <button onClick={() => setScannerOpen(true)} className="btn-ghost h-10 px-4 text-[14px]"><ScanBarcode className="size-4" /> {t("err.camera")}</button>
                       )}
@@ -137,7 +139,12 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
       </section>
 
       <BarcodeScanner open={scannerOpen} onClose={() => setScannerOpen(false)} onCode={onCode} />
-      <ManualEntryModal open={manualOpen} onClose={() => setManualOpen(false)} onSubmit={(e) => {
+      <ManualEntryModal
+        key={ll.ocrRequest ? `ocr-${ll.ocrRequest.id}` : `m-${manualKey}`}
+        open={manualOpen || !!ll.ocrRequest}
+        photo={ll.ocrRequest?.file}
+        onClose={() => { setManualOpen(false); ll.clearOcr(); }}
+        onSubmit={(e) => {
         ll.submitManual(e);
         window.setTimeout(() => document.getElementById("verdict")?.scrollIntoView({ behavior: "smooth" }), 150);
       }} />

@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
 import clsx from "clsx";
-import { ArrowRight, ImageUp, Loader2, PenLine, ScanBarcode, Sparkles } from "lucide-react";
+import { ArrowRight, Camera, ImageUp, Loader2, ScanBarcode, Sparkles } from "lucide-react";
 import type { Phase, UploadStats } from "@/hooks/useLabelLens";
 
 const BUSY: Phase[] = ["preparing", "lookup", "analyzing", "confirming"];
@@ -103,7 +103,7 @@ export function CaptureZone({ phase, upload, apiConfigured, onFile, onBarcode, o
                   <ImageUp className="size-4" /> {t("cap.upload")}
                 </button>
                 <button onClick={onManual} className="btn-ghost h-10 px-4 text-[14px]">
-                  <PenLine className="size-4" /> {t("cap.manual")}
+                  <Camera className="size-4" /> {t("cap.manual")}
                 </button>
                 <button onClick={onDemo} className="inline-flex h-10 items-center gap-2 rounded-full px-3 font-mono text-[11px] tracking-[0.1em] text-ink-dim transition hover:bg-signal/15 hover:text-ink">
                   <Sparkles className="size-4" /> {t("cap.demo")}
