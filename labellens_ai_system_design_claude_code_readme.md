@@ -283,6 +283,9 @@ create table ai_audit_logs (
 To achieve the exact visual authority and kinetic dynamism of **Data Gunners** (`datagunners.com`), the frontend on Vercel **MUST** implement the following design system:
 
 ### 7.1 Color Palette & Surface Hierarchy
+
+> **As built:** the shipped product uses a lime signal (`#A0F110`) instead of amber, with a light and a dark theme. The live token table is in [§10.8](#108-design-system-as-built). The palette below is the original brief.
+
 - **Primary Canvas:** `#09090B` (Deep Obsidian) & `#111114` (Elevated Architectural Panel)
 - **Structural Borders:** `1px solid rgba(255, 255, 255, 0.08)` with crisp corner tick marks (`+`) on cards
 - **Primary Text:** `#FAFAFA` (High-contrast off-white)
@@ -356,3 +359,253 @@ When starting a session with **Claude Code** inside this repository, execute in 
 3. **Phase 3 — Next.js Frontend (Vercel PWA + Data Gunners Design System):**
    - Scaffold Next.js App Router + Tailwind CSS + Framer Motion + IndexedDB (`idb`).
    - Build the high-contrast `#09090B` obsidian engineering interface with kinetic marquee, numbered sections `01`–`04`, live mobile camera/upload label scanner, HITL low-confidence confirmation step, and live Redis/FinOps telemetry panel.
+---
+
+## 10. As-Built Extensions (December 2026)
+
+Sections 1–9 are the original blueprint. This section documents what is live at
+**https://ll-three-tau.vercel.app**: the parts added on top of the blueprint, with
+diagrams and the reasoning behind each decision.
+
+### 10.1 Production Topology
+
+```mermaid
+flowchart LR
+    subgraph Phone["Browser / Phone (Next.js 16 PWA on Vercel)"]
+        Cam["Barcode camera<br/>(BarcodeDetector + ZXing WASM)"]
+        OCR["Tesseract.js LSTM<br/>(on-device label reader)"]
+        Eng["Rule engine (TS)<br/>allergens · avoid · fat · Nutri-Score"]
+        IDB[("IndexedDB L1<br/>200 scans + rule profile")]
+        LS[("localStorage<br/>report draft · categories · notes")]
+    end
+
+    subgraph Vercel["Vercel serverless routes (/api/*)"]
+        Signup["/api/auth/signup · verify · resend"]
+        Learn["/api/products/learn"]
+    end
+
+    subgraph OCI["OCI VM (Docker, project labellens)"]
+        API["Spring Boot 4 harness<br/>AI scan · telemetry · profile"]
+        Redis[("Redis 7 L2")]
+    end
+
+    subgraph Supa["Supabase (eu-central-1)"]
+        Auth["Auth (ES256 JWT)"]
+        DB[("Postgres + RLS<br/>app_users · categories · reports<br/>products · product_categories<br/>signup_codes · label_scans")]
+    end
+
+    OFF[("Open Food Facts<br/>4M+ products, ODbL")]
+    Claude["Anthropic Claude<br/>(paid API key, optional)"]
+
+    Cam --> OFF --> Eng
+    OCR --> Eng
+    Eng --> IDB
+    Eng -- "after each barcode scan" --> Learn --> OFF
+    Learn -- "rpc learn_product (service role)" --> DB
+    Phone -- "photo, no barcode" --> API --> Claude
+    API <--> Redis
+    API -- "JWT verified (ES256)" --> Auth
+    Phone <-- "supabase-js + RLS" --> DB
+    Signup -- "admin API (service role)" --> Auth
+```
+
+**Why this split:** the barcode path never needs our servers: lookup (Open Food
+Facts), evaluation (TypeScript rule engine) and history (IndexedDB) all run in the
+browser, so the common case is free, fast and works with a sleeping backend.
+Servers are only involved for things that need a secret: creating accounts,
+writing to the shared product base and calling the paid AI model.
+
+### 10.2 How a Recommendation Is Produced (four layers)
+
+```mermaid
+flowchart TB
+    L1["L1 · Neural network on the phone<br/>Tesseract LSTM reads nutrition table + ingredients<br/>languages picked from the user's country"]
+    L2["L2 · AI model (Anthropic Claude, paid key)<br/>reads hard labels, understands ingredients/E-numbers,<br/>writes the plain-language explanation"]
+    L3["L3 · Knowledge base that grows<br/>every barcode scan upserts the product with category,<br/>nutrients and an 8-dim feature vector"]
+    L4["L4 · Deterministic rules decide<br/>user limits, allergies, diet, avoid-list, Nutri-Score<br/>→ Preporučeno / Oprezno / Ne preporučuje se"]
+    L1 --> L4
+    L2 --> L4
+    L3 --> L4
+    L4 --> Out["Recommendation + every reason shown<br/>(measured value vs. the user's limit)"]
+```
+
+The UI wording is **"Preporuka" (recommendation)**, not "verdict": PASS = *Preporučeno*,
+WARN = *Oprezno*, FAIL = *Ne preporučuje se*.
+
+**Honest scope of "learning":** the Claude model is not retrained by scans. What grows
+is the product knowledge base (L3). It gives the rules, the swap finder and future ML
+models more data to work with.
+
+### 10.3 Product Knowledge Base (ML-ready)
+
+```mermaid
+erDiagram
+    product_categories ||--o{ product_categories : "parent_id (level 0 → 1)"
+    product_categories ||--o{ products : "category_id"
+    product_categories {
+        serial id PK
+        text slug UK
+        int parent_id FK
+        text name_sr
+        text name_en
+        text off_tag "matching Open Food Facts tag"
+        smallint level "0 top · 1 sub"
+    }
+    products {
+        text barcode PK
+        text name
+        text brand
+        int category_id FK
+        text_array categories_tags
+        text_array countries
+        jsonb nutrition "per 100 g"
+        char nutriscore
+        smallint nova
+        text_array allergens
+        text_array additives
+        real_array features "8-dim normalised vector"
+        text source "seed | scan"
+        int scan_count
+    }
+```
+
+- **Taxonomy:** 10 top categories × 38 subcategories (Dairy → Yogurts, Cheeses…; Drinks → Soft drinks, Juices…), each mapped to an Open Food Facts tag.
+- **Seed:** 948 products (≈30 most popular per subcategory). Poultry and baby food returned nothing from Open Food Facts at seed time and fill up through scans.
+- **Feature vector:** `[kcal/900, fat/100, sat/100, carbs/100, sugar/100, fibre/100, protein/100, salt/10]`, clipped to 0–1. It is ready for cosine-similarity swaps, clustering and supervised models (labels: category, Nutri-Score, NOVA).
+- **Growth:** `POST /api/products/learn {barcode}`. The server re-fetches the product itself, so clients cannot inject data. It then calls `learn_product(jsonb)` (SECURITY DEFINER, service role only), which upserts the row, files it under the most specific matching subcategory and increments `scan_count`.
+- **Access:** RLS lets everyone read; only the server writes.
+
+### 10.4 Accounts, Roles & Row-Level Security
+
+```mermaid
+flowchart LR
+    U["user<br/>scan · own reports"] --> A["analyst<br/>+ read all team reports"] --> AD["admin<br/>+ categories · roles"]
+```
+
+| Table | Read | Write |
+| :--- | :--- | :--- |
+| `app_users` | self; admin/analyst all | self (name); admin (role, never own) |
+| `categories` | everyone | admin |
+| `reports` | owner; admin/analyst all | insert own; update/delete owner or admin |
+| `products`, `product_categories` | everyone | server only (`learn_product`) |
+| `signup_codes` | nobody (RLS, no policy) | server only |
+
+Roles are checked inside Postgres by `my_role()` (SECURITY DEFINER), so the UI can never grant itself rights. A trigger, `guard_role_change`, blocks self-promotion.
+
+### 10.5 Sign-up With E-mail Code (switchable)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant W as Login page
+    participant S as /api/auth/signup
+    participant V as /api/auth/verify
+    participant DB as Supabase Auth + signup_codes
+    participant M as SMTP (Brevo, nodemailer)
+
+    U->>W: name, e-mail, password
+    W->>S: POST
+    alt SMTP configured
+        S->>DB: create user (unconfirmed)
+        S->>DB: store sha256(code) · 10 min · 5 tries
+        S->>M: send 6-digit code
+        W-->>U: 6 boxes (paste / one-time-code autofill)
+        U->>W: code
+        W->>V: POST {email, code}
+        V->>DB: compare hash (timing-safe), confirm user
+        W->>DB: sign in → redirect to top of page
+    else SMTP not configured (current)
+        S->>DB: create user (confirmed)
+        W->>DB: sign in immediately
+    end
+```
+
+Protection layers:
+- honeypot field;
+- per-IP rate limits;
+- 45 s resend cooldown;
+- codes stored only as hashes.
+
+To switch codes on, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM` in Vercel. Nothing in the code changes.
+
+### 10.6 Reports (multi-product, printable)
+
+```mermaid
+flowchart LR
+    Scan["Scan / recent list"] -- "Dodaj u izveštaj · Dodaj sve" --> Draft[("Draft<br/>localStorage, max 40")]
+    Draft --> View["/report"]
+    View --> Score["Basket score 0–100<br/>(mean of item scores)"]
+    View --> Buckets["Buy · Limit · Avoid<br/>+ most frequent problems"]
+    View --> Swaps["Smart swaps<br/>same category, country first,<br/>category overlap ≥ 0.4, energy sanity check"]
+    View --> Out1["Print A4 (branded)"]
+    View --> Out2["CSV for Excel (; + BOM)"]
+    View -- "signed in" --> Saved[("public.reports")]
+    Saved -- "?id=…  copy link" --> Shared["Read-only view"]
+```
+
+**Item score:** fits 80–100, borderline 45–75, avoid 0–40, lower inside the band for each extra problem. This keeps the number and the recommendation from ever contradicting each other.
+
+**Swap guard:** open data is noisy (a hot sauce tagged as a sweet spread). A swap must:
+- share the comparison category and ≥ 40 % of the category path;
+- have at least 35 % of the original product's energy.
+
+**Phone layout:** each product is a card, not a wide table row.
+
+**Print:** always white, even from dark mode:
+- dark header band with logo and a verdict-coloured stripe;
+- traffic-light cells and a branded footer;
+- options for photos, reasons, swaps and compact layout.
+
+### 10.7 Recent Scans Workspace (device-only CRUD)
+
+| Capability | Where it lives |
+| :--- | :--- |
+| Up to 200 products, one card per product (newest evaluation wins) | IndexedDB `scans` |
+| Search (name, brand, barcode, note), sort (newest, oldest, A–Z, problems first), filter by recommendation or favourites | in memory |
+| User categories: create, rename, recolour, delete (defaults: Doručak, Grickalice, Pića, Za decu) | localStorage `ll-collections` |
+| Per product: favourite, own name, note, category, add to report, delete | localStorage meta keyed by `clientHash` |
+| Bulk: select all, add to report, move to category, delete; clear whole list | both |
+| Add: camera, typed barcode, label photo | scanner |
+
+**Why device-only:** history is personal and must work offline in a shop aisle, so nothing leaves the phone. Only the anonymous product data feeds the shared knowledge base (§10.3).
+
+### 10.8 Design System (as built)
+
+| Token | Light | Dark | Use |
+| :--- | :--- | :--- | :--- |
+| `--canvas` | `#ECEEF1` | `#08090B` | page |
+| `--panel` / `--panel-2` | `#F6F7F8` / `#E2E5E9` | `#0F1114` / `#15181C` | cards, inputs |
+| `--ink` / `-dim` / `-faint` | `#0F1113` / `#5C626B` / `#8A8F98` | `#EDEDE4` / `#A1A1AA` / `#63636B` | text |
+| `--signal` | `#A0F110` | `#A0F110` | primary action, focus, lens glow |
+| `--signal-ink` | `#4F7A00` | `#A0F110` | lime text readable on the background |
+| `--pass` / `--warn` / `--fail` | `#059669` / `#B45309` / `#DC2626` | `#10B981` / `#F59E0B` / `#EF4444` | Preporučeno / Oprezno / Ne preporučuje se |
+| Nutri-Score A–E | `#038141` `#85BB2F` `#FECB02` `#EE8100` `#E63E11` | same | official colours |
+
+**Type**
+- Space Grotesk 500/700 for display;
+- Inter for body;
+- JetBrains Mono for numbers, indices and telemetry.
+
+**Shapes**
+- pills (`rounded-full`) for actions;
+- `rounded-2xl` for cards;
+- glass surfaces (`--glass` + `backdrop-blur`) for floating UI.
+
+**Motion** (motion/react, ease `[0.16, 1, 0.3, 1]`)
+- **Label streams:** a canvas of particle lines converging on the lens. It is configurable via `focus {x, y, mx, my}`, used full-screen on login and in the hero.
+- **Masked line reveals**, a kinetic marquee and staggered menus.
+- **Score ring:** animated `strokeDashoffset`.
+- **One action button:** a single round lime FAB bottom-right that fans out into Scan barcode · Report · Print · Sign in, with a pulse ring and a report-count badge.
+
+**Language:** Serbian is the primary UI, English the secondary. Copy is plain and non-technical: *"Saznaj strukturu i kvalitet proizvoda."* Every key exists in both dictionaries; this is enforced by TypeScript.
+
+### 10.9 Migrations
+
+| File | Adds |
+| :--- | :--- |
+| `001_init.sql` | profiles, additive knowledge (pgvector), scans, audit logs |
+| `002_roles_reports.sql` | `app_users`, roles, `my_role()`, `categories`, `reports`, RLS |
+| `003_signup_codes.sql` | hashed e-mail codes (server-only) |
+| `004_products_taxonomy.sql` | `product_categories` (10 + 38), `products` with feature vector |
+| `005_learn_product.sql` | `learn_product(jsonb)` upsert + categorisation, service role only |

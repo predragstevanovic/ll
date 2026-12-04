@@ -5,6 +5,9 @@
 Deterministic-first product and nutrition intelligence. You photograph a label, and **your rules decide the verdict**. Claude only reads the label and explains the result.
 
 Full architecture blueprint: [`labellens_ai_system_design_claude_code_readme.md`](labellens_ai_system_design_claude_code_readme.md)
+What is live today (diagrams, product knowledge base, roles, reports, design tokens): [§10 As-Built Extensions](labellens_ai_system_design_claude_code_readme.md#10-as-built-extensions-december-2026)
+
+Live: https://ll-three-tau.vercel.app
 
 | Layer | Stack | Hosting |
 | --- | --- | --- |
