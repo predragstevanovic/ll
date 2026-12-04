@@ -11,6 +11,7 @@ import { CaptureZone } from "./scanner/CaptureZone";
 import { HitlVerificationModal } from "./scanner/HitlVerificationModal";
 import { ManualEntryModal } from "./scanner/ManualEntryModal";
 import { RecentScans } from "./scanner/RecentScans";
+import { Architecture } from "./sections/Architecture";
 import { RulesPanel } from "./scanner/RulesPanel";
 import { SectionHeader } from "./sections/SectionHeader";
 import { PipelineVisualizer } from "./telemetry/PipelineVisualizer";
@@ -103,8 +104,24 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
           </ErrorBoundary>
           <div className="flex flex-col gap-5">
             <ErrorBoundary label="Rules"><RulesPanel rules={ll.rules} onChange={ll.setRules} /></ErrorBoundary>
-            <ErrorBoundary label="History"><RecentScans scans={ll.recent} onOpen={ll.openRecent} rules={ll.rules} /></ErrorBoundary>
           </div>
+        </div>
+      </section>
+
+      <section id="recent" className="mx-auto max-w-7xl scroll-mt-20 px-5 pt-4 md:px-8">
+        <div className="rounded-[1.75rem] border border-line bg-[linear-gradient(180deg,var(--panel),transparent)] p-5 md:p-8">
+          <ErrorBoundary label="History">
+            <RecentScans
+              scans={ll.recent}
+              rules={ll.rules}
+              onOpen={(s) => { ll.openRecent(s); window.setTimeout(() => document.getElementById("verdict")?.scrollIntoView({ behavior: "smooth" }), 150); }}
+              onRemove={(h) => void ll.removeRecent(h)}
+              onClear={() => void ll.clearRecent()}
+              onScan={() => setScannerOpen(true)}
+              onManual={openManual}
+              onBarcode={onCode}
+            />
+          </ErrorBoundary>
         </div>
       </section>
 
@@ -131,6 +148,7 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
 
       <section id="telemetry" className="mx-auto max-w-7xl px-5 py-28 md:px-8 md:py-36">
         <SectionHeader index="04" label={t("s3.label")} title={t("s3.title")}>{t("s3.body")}</SectionHeader>
+        <Architecture />
         <div data-reveal className="grid gap-5 lg:grid-cols-[1fr_1.6fr]">
           <ErrorBoundary label="Pipeline">
             <div className="spot p-6">

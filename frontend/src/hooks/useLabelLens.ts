@@ -105,6 +105,8 @@ export function useLabelLens() {
     try {
       const product = await fetchProduct(code, ctrl.signal);
       await show({ kind: "off", product, fetchMs: Math.round(performance.now() - t0) });
+      // Grow the shared product base (server re-fetches; fire and forget).
+      void fetch("/api/products/learn", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ barcode: product.code }), keepalive: true }).catch(() => {});
     } catch (e) {
       if ((e as Error).name === "AbortError") return;
       setError(e instanceof ProductNotFound
@@ -191,6 +193,16 @@ export function useLabelLens() {
   }, [show]);
 
 
+  const removeRecent = useCallback(async (hashes: string[]) => {
+    await l1.deleteScans(hashes).catch(() => {});
+    setRecent((await l1.recentScans().catch(() => [])).filter(notDemo));
+  }, []);
+
+  const clearRecent = useCallback(async () => {
+    await l1.clearScans().catch(() => {});
+    setRecent([]);
+  }, []);
+
   const openRecent = useCallback((view: ScanView) => {
     setError(null);
     if (view.subject) void show(view.subject);
@@ -237,7 +249,7 @@ export function useLabelLens() {
   return {
     rules, setRules, phase, scan, error, recent, upload, alternatives, compare,
     ocrRequest, clearOcr: () => setOcrRequest(null),
-    scanFile, scanBarcode, submitManual, confirm, openRecent, openProduct, toggleCompare, reset, apiConfigured: aiReady,
+    scanFile, scanBarcode, submitManual, confirm, openRecent, removeRecent, clearRecent, openProduct, toggleCompare, reset, apiConfigured: aiReady,
   };
 }
 

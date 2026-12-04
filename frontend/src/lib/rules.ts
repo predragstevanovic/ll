@@ -30,12 +30,9 @@ export const ALLERGENS = [
   { id: "soybeans", label: "Soy" },
   { id: "fish", label: "Fish" },
   { id: "crustaceans", label: "Crustaceans" },
-  { id: "molluscs", label: "Molluscs" },
   { id: "sesame-seeds", label: "Sesame" },
   { id: "celery", label: "Celery" },
   { id: "mustard", label: "Mustard" },
-  { id: "lupin", label: "Lupin" },
-  { id: "sulphur-dioxide-and-sulphites", label: "Sulphites" },
 ] as const;
 
 /** Ingredient groups a person avoids for taste, faith, health or pregnancy. */
@@ -56,13 +53,9 @@ const RAW_PRESETS: { id: string; patch: Partial<RuleProfile> }[] = [
   { id: "weight", patch: { maxSugarPer100g: 5, maxSaltPer100g: 1.5, maxSatFatPer100g: 3, maxFatPer100g: 10, avoidUltraProcessed: true } },
   { id: "pregnancy", patch: { maxSugarPer100g: 15, maxSaltPer100g: 1.5, maxSatFatPer100g: 5, avoid: ["alcohol", "caffeine", "sweeteners"] } },
   { id: "kids", patch: { maxSugarPer100g: 10, maxSaltPer100g: 0.6, maxSatFatPer100g: 5, avoidUltraProcessed: true, avoid: ["caffeine", "sweeteners", "spicy"] } },
-  { id: "halal", patch: { maxSugarPer100g: 22.5, maxSaltPer100g: 1.5, maxSatFatPer100g: 5, avoid: ["pork", "alcohol"] } },
   // National front-of-pack guidelines (per 100 g). Suggested by the country picker.
-  { id: "uk-fsa", patch: { maxSugarPer100g: 22.5, maxSaltPer100g: 1.5, maxSatFatPer100g: 5, maxFatPer100g: 17.5 } },
-  { id: "us-fda", patch: { maxSugarPer100g: 10, maxSaltPer100g: 1.15, maxSatFatPer100g: 4, maxFatPer100g: 15.6 } },
   { id: "nutri-score", patch: { maxSugarPer100g: 22.5, maxSaltPer100g: 1.5, maxSatFatPer100g: 5, maxNutriScore: "b" } },
   { id: "warning-labels", patch: { maxSugarPer100g: 10, maxSaltPer100g: 1, maxSatFatPer100g: 4 } },
-  { id: "clean", patch: { maxSugarPer100g: 22.5, maxSaltPer100g: 1.5, maxSatFatPer100g: 5, avoidUltraProcessed: true, avoid: ["sweeteners", "palm-oil", "msg"] } },
 ];
 export const PRESETS = RAW_PRESETS.map((p) => ({ ...p, patch: { ...PRESET_BASE, ...p.patch } }));
 

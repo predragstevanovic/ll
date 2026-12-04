@@ -27,7 +27,7 @@ export function Hero() {
 
   const stats = [
     { value: 4, suffix: "M+", label: t("hero.stat1") },
-    { value: 14, label: t("hero.stat2") },
+    { value: 11, label: t("hero.stat2") },
     { value: 1, prefix: "~", suffix: " s", label: t("hero.stat3") },
     { value: 0, prefix: "€", label: t("hero.stat4") },
   ];

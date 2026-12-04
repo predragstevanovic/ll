@@ -150,10 +150,10 @@ export function ReportView() {
   if (!items.length) return <EmptyReport />;
 
   return (
-    <div className={clsx("mx-auto max-w-5xl px-5 pb-40 pt-28 md:px-8 print:max-w-none print:p-0", opts.compact && "report-compact")}>
+    <div className={clsx("mx-auto max-w-5xl px-4 pb-40 pt-24 sm:px-5 md:px-8 md:pt-28 print:max-w-none print:p-0", opts.compact && "report-compact")}>
       {/* ── toolbar ── */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <span className="font-mono text-[11px] tracking-[0.14em] text-ink-faint">{readOnly ? t("rep.savedReport") : t("rep.draft")}</span>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 print:hidden">
+        <span className="hidden font-mono text-[11px] tracking-[0.14em] text-ink-faint sm:inline">{readOnly ? t("rep.savedReport") : t("rep.draft")}</span>
         <div className="flex flex-wrap items-center gap-2">
           <IconBtn onClick={exportCsv} label={t("rep.csv")}><Download className="size-4" /></IconBtn>
           {(saved || savedId) && <IconBtn onClick={copyLink} label={copied ? t("act.copied") : t("rep.copyLink")}>{copied ? <Check className="size-4 text-pass" /> : <Link2 className="size-4" />}</IconBtn>}
@@ -161,7 +161,7 @@ export function ReportView() {
           {!readOnly && supabaseConfigured && (
             <button onClick={save} disabled={status === "saving" || status === "saved"} className="btn-ghost h-10 px-4 text-[14px]">
               {status === "saving" ? <Loader2 className="size-4 animate-spin" /> : status === "saved" ? <Check className="size-4 text-pass" /> : <Save className="size-4" />}
-              {status === "saved" ? t("rep.saved") : session ? t("rep.save") : t("rep.loginToSave")}
+              <span className="hidden sm:inline">{status === "saved" ? t("rep.saved") : session ? t("rep.save") : t("rep.loginToSave")}</span>
             </button>
           )}
           {readOnly && (
@@ -180,10 +180,26 @@ export function ReportView() {
       {status === "error" && <p className="mb-6 rounded-xl border border-fail/40 bg-fail/5 px-4 py-3 text-[14px] text-ink print:hidden">{t("rep.saveError")}</p>}
 
       {/* ── paper ── */}
-      <article className="report-paper rounded-[1.25rem] border border-line bg-panel p-6 md:p-10 print:rounded-none print:border-0 print:bg-white print:p-0">
+      <article className="report-paper relative overflow-hidden rounded-[1.5rem] border border-line bg-panel p-5 sm:p-6 md:p-10 print:overflow-visible print:rounded-none print:border-0 print:bg-white print:p-0">
+        {/* brand band: soft glow on screen, solid stripe + logo on paper */}
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-[radial-gradient(ellipse_70%_100%_at_15%_0%,rgb(160_241_16/0.16),transparent_70%)] print:hidden" />
+        <div className="print-band mb-6 hidden items-center justify-between rounded-2xl bg-[#0f1113] px-6 py-5 text-white print:flex">
+          <div className="flex items-center gap-3">
+            <span className="flex size-11 items-center justify-center rounded-xl bg-[#a0f110] text-[#0f1113]"><LogoMark size={28} /></span>
+            <div>
+              <div className="text-[20px] font-bold tracking-[-0.02em]">LabelLens<span className="text-[#a0f110]">.</span></div>
+              <div className="font-mono text-[9px] tracking-[0.2em] text-white/60">{t("rep.kicker")}</div>
+            </div>
+          </div>
+          <div className="text-right font-mono text-[10px] leading-relaxed text-white/70">
+            <div>{date}</div>
+            <div>{t("rep.products")}: {items.length}</div>
+          </div>
+        </div>
+        <div aria-hidden className="mb-6 hidden h-1.5 rounded-full bg-[linear-gradient(90deg,#a0f110,#22c55e_40%,#f59e0b_70%,#ef4444)] print:block" />
         <header className="flex flex-wrap items-start justify-between gap-6 border-b border-line pb-6">
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 font-mono text-[11px] tracking-[0.14em] text-ink-faint">
+            <div className="flex items-center gap-2 font-mono text-[11px] tracking-[0.14em] text-ink-faint print:hidden">
               <LogoMark size={18} /> LABELLENS · {t("rep.kicker")}
             </div>
             {readOnly ? (
@@ -194,13 +210,13 @@ export function ReportView() {
                   value={draft.title}
                   onChange={(e) => report.patch({ title: e.target.value.slice(0, 120) })}
                   placeholder={t("rep.titlePh")}
-                  className="mt-3 w-full bg-transparent font-display text-3xl font-bold tracking-[-0.03em] text-ink placeholder:text-ink-faint focus:outline-none print:hidden md:text-4xl"
+                  className="mt-3 w-full bg-transparent font-display text-[26px] font-bold leading-tight tracking-[-0.03em] text-ink placeholder:text-ink-faint focus:outline-none print:hidden sm:text-3xl md:text-4xl"
                 />
-                <h1 className="mt-3 hidden font-display text-3xl font-bold print:block">{title}</h1>
+                <h1 className="hidden font-display text-[30px] font-bold tracking-[-0.03em] print:block">{title}</h1>
               </>
             )}
           </div>
-          <dl className="grid grid-cols-[auto_auto] gap-x-4 gap-y-1 text-[13px]">
+          <dl className="grid w-full grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-xl bg-canvas/60 px-4 py-3 text-[13px] sm:w-auto sm:bg-transparent sm:p-0 print:w-auto print:bg-transparent print:p-0">
             <dt className="text-ink-faint">{t("rep.date")}</dt><dd className="text-ink">{date}</dd>
             <dt className="text-ink-faint">{t("rep.products")}</dt><dd className="text-ink num">{items.length}</dd>
             {(saved?.owner || account) && (<><dt className="text-ink-faint">{t("rep.author")}</dt><dd className="text-ink">{saved?.owner ?? account?.display_name ?? account?.email}</dd></>)}
@@ -208,7 +224,7 @@ export function ReportView() {
         </header>
 
         {/* ── score + verdict mix ── */}
-        <section className="break-inside-avoid grid items-center gap-6 border-b border-line py-7 md:grid-cols-[auto_1fr]">
+        <section className="break-inside-avoid grid items-center gap-6 border-b border-line py-7 md:grid-cols-[auto_1fr] print:grid-cols-[auto_1fr]">
           <ScoreRing value={score} label={t(`rep.tier.${scoreTier(score)}`)} />
           <div>
             <h2 className="font-mono text-[11px] tracking-[0.14em] text-signal-ink">{t("rep.conclusion")}</h2>
@@ -218,7 +234,7 @@ export function ReportView() {
         </section>
 
         <section className="break-inside-avoid border-b border-line py-7">
-          <div className="grid gap-4 md:grid-cols-3 print:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-3 md:gap-4 print:grid-cols-3">
             <Bucket status="PASS" title={t("rep.buy")} lines={c.buy} empty={t("rep.none")} />
             <Bucket status="WARN" title={t("rep.limit")} lines={c.limit} empty={t("rep.none")} />
             <Bucket status="FAIL" title={t("rep.avoid")} lines={c.avoid} empty={t("rep.none")} />
@@ -226,14 +242,14 @@ export function ReportView() {
 
           {/* smart swaps */}
           {(swapsFound.length > 0 || (!readOnly && swappable.length > 0)) && (
-            <div className={clsx("mt-5 rounded-2xl border border-signal/40 bg-signal/[0.06] p-4", !opts.swaps && "print:hidden")}>
+            <div className={clsx("mt-5 rounded-2xl border border-signal/40 bg-signal/[0.06] p-4", (!opts.swaps || swapsFound.length === 0) && "print:hidden")}>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="flex items-center gap-2 text-[14px] font-medium text-ink"><Repeat2 className="size-4 text-signal-ink" /> {t("rep.swaps")}</span>
                 {!readOnly && swappable.length > 0 && (
-                  <button onClick={runSwaps} disabled={!!swapping || !draft.rules} className="btn-signal h-9 px-4 text-[13px] print:hidden">
+                  <span className="print:hidden"><button onClick={runSwaps} disabled={!!swapping || !draft.rules} className="btn-signal h-9 px-4 text-[13px] print:hidden">
                     {swapping ? <Loader2 className="size-4 animate-spin" /> : <Repeat2 className="size-4" />}
                     {swapping ? t("rep.swapping", { d: swapping.done, n: swapping.total }) : t("rep.findSwaps", { n: swappable.length })}
-                  </button>
+                  </button></span>
                 )}
               </div>
               {swapsFound.length > 0 ? (
@@ -269,7 +285,22 @@ export function ReportView() {
               ))}
             </div>
           </div>
-          <div className="overflow-x-auto">
+          <ul className="space-y-3 md:hidden print:hidden">
+            {groups.map((g) => (
+              <li key={g.key}>
+                {group === "category" && (
+                  <div className="mb-2 mt-4 flex items-center gap-2 font-mono text-[11px] tracking-[0.1em] text-ink">
+                    <span className="size-2.5 rounded-full" style={{ background: "color" in g && g.color ? g.color : "var(--line-strong)" }} />
+                    {g.label.toUpperCase()} · {g.items.length}
+                  </div>
+                )}
+                <ul className="space-y-3">
+                  {g.items.map((it) => <MobileItem key={it.key} it={it} readOnly={readOnly} categories={categories} cat={it.categoryId != null ? cats.get(it.categoryId) : undefined} />)}
+                </ul>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto md:block print:block">
             <table className="w-full min-w-[680px] border-collapse text-[13px]">
               <thead>
                 <tr className="border-b border-line text-left font-mono text-[10px] tracking-[0.1em] text-ink-faint">
@@ -323,7 +354,13 @@ export function ReportView() {
           </section>
         )}
 
-        <footer className="mt-8 border-t border-line pt-4 text-[11px] leading-relaxed text-ink-faint">{t("rep.disclaimer")}</footer>
+        <footer className="mt-8 border-t border-line pt-4 text-[11px] leading-relaxed text-ink-faint">
+          {t("rep.disclaimer")}
+          <div className="mt-3 hidden items-center justify-between font-mono text-[9px] tracking-[0.14em] print:flex">
+            <span className="flex items-center gap-1.5"><LogoMark size={12} /> LABELLENS · {t("rep.printedFrom")}</span>
+            <span>ll-three-tau.vercel.app</span>
+          </div>
+        </footer>
       </article>
     </div>
   );
@@ -524,5 +561,57 @@ function Row({ it, readOnly, categories, cat, opts }: { it: ReportItem; readOnly
         </td>
       )}
     </tr>
+  );
+}
+
+/** Phone layout of one product: a card instead of a wide table row. */
+function MobileItem({ it, readOnly, categories, cat }: { it: ReportItem; readOnly: boolean; categories: Category[]; cat?: Category }) {
+  const { t } = useT();
+  const Icon = ICON[it.status];
+  const reasons = [...new Set(it.hits.map((h) => ruleText(h, t)))];
+  const bands = Object.fromEntries(trafficLights(it.nutrition).map((x) => [x.key, x.band]));
+  const s = itemScore(it);
+  const keys = ["sugarG", "saltG", "fatG", "saturatedFatG"] as const;
+  return (
+    <li className="rounded-2xl border border-line bg-canvas p-4">
+      <div className="flex items-start gap-3">
+        {it.imageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={it.imageUrl} alt="" className="size-14 shrink-0 rounded-xl border border-line bg-white object-contain" />
+        ) : <span className="size-14 shrink-0 rounded-xl border border-line bg-panel-2" />}
+        <div className="min-w-0 flex-1">
+          <div className="text-[15px] font-medium leading-snug text-ink">{it.name}</div>
+          <div className="mt-0.5 truncate text-[11px] text-ink-faint">{[it.brand, it.nutriscore && `Nutri-Score ${it.nutriscore.toUpperCase()}`].filter(Boolean).join(" · ")}</div>
+          <div className={clsx("mt-1.5 inline-flex items-center gap-1 text-[12px] font-medium", TONE[it.status])}><Icon className="size-3.5" /> {t(`rep.s.${it.status}`)}</div>
+        </div>
+        <div className="flex flex-col items-end gap-2">
+          <span className={clsx("font-display text-2xl font-bold num", TONE[it.status])}>{s}</span>
+          {!readOnly && <button onClick={() => report.remove(it.key)} aria-label={t("rp.remove", { x: it.name })} className="text-ink-faint hover:text-fail"><X className="size-4" /></button>}
+        </div>
+      </div>
+      <div className="mt-3 grid grid-cols-4 gap-1.5">
+        {keys.map((k) => (
+          <div key={k} className={clsx("rounded-lg px-1 py-1.5 text-center", bands[k] ? BAND_CELL[bands[k] as Band] : "bg-panel-2 text-ink-faint")}>
+            <div className="font-mono text-[13px] font-medium num">{NUM(it.nutrition[k])}</div>
+            <div className="truncate text-[9px] uppercase tracking-[0.06em] opacity-80">{t(`nut.${k}`)}</div>
+          </div>
+        ))}
+      </div>
+      {reasons.length > 0 && <p className="mt-2.5 text-[12px] leading-snug text-ink-dim">{reasons.join(" · ")}</p>}
+      {it.swap && <p className="mt-1.5 flex items-center gap-1 text-[12px] text-signal-ink"><Repeat2 className="size-3.5" /> {t("rep.swapTo")} {it.swap.name}</p>}
+      {readOnly ? (
+        cat && <p className="mt-2 flex items-center gap-1.5 text-[12px] text-ink-dim"><span className="size-2 rounded-full" style={{ background: cat.color }} />{cat.name}</p>
+      ) : (
+        <select
+          value={it.categoryId ?? ""}
+          onChange={(e) => report.setCategory(it.key, e.target.value ? Number(e.target.value) : null)}
+          className="mt-3 h-10 w-full rounded-xl border border-line bg-panel px-3 text-[13px] text-ink"
+          aria-label={t("rep.colCategory")}
+        >
+          <option value="">{t("rep.noCategory")}</option>
+          {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      )}
+    </li>
   );
 }

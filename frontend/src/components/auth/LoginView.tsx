@@ -15,7 +15,7 @@ import { hasKey, useT } from "@/lib/i18n";
 import { supabaseConfigured } from "@/lib/supabase";
 
 /** Streams converge on the lens right above the form, on every screen size. */
-const FOCUS: StreamFocus = { x: 0.5, y: 0.25, mx: 0.5, my: 0.26 };
+const FOCUS: StreamFocus = { x: 0.5, y: 0.25, mx: 0.5, my: 0.31 };
 const EASE = [0.16, 1, 0.3, 1] as const;
 
 /**
@@ -44,7 +44,11 @@ export function LoginView() {
   }, []);
 
   useEffect(() => {
-    if (ready && session && account) router.replace(next);
+    if (!(ready && session && account)) return;
+    // Signed in: land on the target page from its very top.
+    // Next would scroll to the new page's first node (which can be the footer); we take over.
+    sessionStorage.setItem("ll-to-top", "1");
+    router.replace(next, { scroll: false });
   }, [ready, session, account, next, router]);
 
   useEffect(() => {
@@ -115,7 +119,7 @@ export function LoginView() {
         initial={{ opacity: 0, scale: 0.6 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 1.2, ease: EASE }}
-        className="pointer-events-none absolute left-1/2 top-[26%] -translate-x-1/2 -translate-y-1/2 md:top-[25%]"
+        className="pointer-events-none absolute left-1/2 top-[31%] -translate-x-1/2 -translate-y-1/2 md:top-[25%]"
       >
         <motion.div
           className="absolute inset-0 -m-12 rounded-full bg-[radial-gradient(circle,rgb(160_241_16/0.28),transparent_70%)] blur-xl"

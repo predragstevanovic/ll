@@ -3,7 +3,7 @@ import type { RuleProfile, ScanView } from "./types";
 
 /** L1: IndexedDB. Re-opening a scan or browsing history never touches the network. */
 
-const MAX_SCANS = 50;
+export const MAX_SCANS = 200;
 
 interface LabelLensDB extends DBSchema {
   scans: { key: string; value: ScanView & { key: string }; indexes: { savedAt: number } };
@@ -44,9 +44,26 @@ export async function putScan(scan: ScanView, ruleVersion: number) {
   }
 }
 
-export async function recentScans(limit = 12): Promise<ScanView[]> {
+export async function recentScans(limit = MAX_SCANS): Promise<ScanView[]> {
   const all = await (await db()).getAllFromIndex("scans", "savedAt");
   return all.reverse().slice(0, limit);
+}
+
+/** Remove scans by their storage key (every rule version of a product shares the clientHash). */
+export async function deleteScans(clientHashes: string[]) {
+  const d = await db();
+  const want = new Set(clientHashes);
+  const tx = d.transaction("scans", "readwrite");
+  let cursor = await tx.store.openCursor();
+  while (cursor) {
+    if (want.has(cursor.value.clientHash)) await cursor.delete();
+    cursor = await cursor.continue();
+  }
+  await tx.done;
+}
+
+export async function clearScans() {
+  await (await db()).clear("scans");
 }
 
 export async function loadProfile(): Promise<RuleProfile | undefined> {

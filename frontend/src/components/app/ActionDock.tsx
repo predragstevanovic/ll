@@ -1,16 +1,17 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { FileText, LogIn, ScanBarcode } from "lucide-react";
+import { FileText, LogIn, Plus, Printer, ScanBarcode } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { supabaseConfigured } from "@/lib/supabase";
 import { useT } from "@/lib/i18n";
 import { useReport } from "@/lib/report";
 
 /**
- * Always-reachable actions: the barcode camera and the report being built.
- * Bottom-centre on phones (thumb zone), bottom-right on desktop.
+ * One round button, bottom-right, always reachable. Tap it and the actions
+ * fan out above: scan a barcode, open or print the report, sign in.
  */
 export function ActionDock() {
   const { t } = useT();
@@ -18,48 +19,111 @@ export function ActionDock() {
   const router = useRouter();
   const { items } = useReport();
   const { ready, session } = useAuth();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", esc); };
+  }, [open]);
+
+  // After signing in: start the landing page from its very top.
+  useEffect(() => {
+    if (path.startsWith("/login") || !sessionStorage.getItem("ll-to-top")) return;
+    sessionStorage.removeItem("ll-to-top");
+    const root = document.documentElement;
+    const prev = root.style.scrollBehavior;
+    root.style.scrollBehavior = "auto";
+    const top = () => window.scrollTo(0, 0);
+    top();
+    const ids = [60, 250, 600].map((ms) => window.setTimeout(top, ms));
+    const restore = window.setTimeout(() => { root.style.scrollBehavior = prev; }, 700);
+    return () => { ids.forEach(clearTimeout); clearTimeout(restore); };
+  }, [path]);
+
   if (path.startsWith("/login")) return null;
 
+  const go = (fn: () => void) => () => { setOpen(false); fn(); };
   const scan = () => {
     if (path === "/") window.dispatchEvent(new CustomEvent("ll:scan"));
     else router.push("/?scan=1");
   };
+  const print = () => {
+    if (path === "/report") window.print();
+    else router.push("/report");
+  };
+
+  const actions = [
+    { key: "scan", icon: ScanBarcode, label: t("dock.scan"), run: scan, primary: true },
+    { key: "report", icon: FileText, label: items.length ? t("dock.report", { n: items.length }) : t("dock.reportShort"), run: () => router.push("/report") },
+    ...(items.length ? [{ key: "print", icon: Printer, label: t("dock.print"), run: print }] : []),
+    ...(supabaseConfigured && ready && !session ? [{ key: "login", icon: LogIn, label: t("auth.signIn"), run: () => router.push("/login") }] : []),
+  ];
 
   return (
-    <motion.div
-      initial={{ y: 120, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      transition={{ delay: 0.6, duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-      className="fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:inset-x-auto md:right-6 md:pb-6 print:hidden"
-    >
-      <div className="flex items-center gap-1.5 rounded-full border border-line bg-[var(--glass)] p-1.5 shadow-[0_18px_50px_-18px_rgb(0_0_0/0.45)] backdrop-blur-xl">
-        <button onClick={scan} className="btn-signal h-12 px-6 text-[15px]" aria-label={t("dock.scan")}>
-          <ScanBarcode className="size-5" /> {t("dock.scan")}
-        </button>
-        <a href="/report" className="relative flex h-12 items-center gap-2 rounded-full px-4 text-[14px] text-ink transition hover:bg-panel-2" aria-label={t("dock.report", { n: items.length })}>
-          <FileText className="size-5" />
-          <span className="hidden sm:inline">{t("dock.reportShort")}</span>
-          <AnimatePresence>
-            {items.length > 0 && (
-              <motion.span
-                key={items.length}
-                initial={{ scale: 0.4, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.4, opacity: 0 }}
-                className="absolute -right-0.5 -top-0.5 flex min-w-5 items-center justify-center rounded-full bg-ink px-1.5 font-mono text-[11px] leading-5 text-canvas num"
+    <div ref={ref} className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-5 z-40 flex flex-col items-end gap-3 md:bottom-7 md:right-7 print:hidden">
+      <AnimatePresence>
+        {open && (
+          <motion.ul
+            initial="closed"
+            animate="open"
+            exit="closed"
+            variants={{ open: { transition: { staggerChildren: 0.05, staggerDirection: -1 } }, closed: { transition: { staggerChildren: 0.03 } } }}
+            className="flex flex-col items-end gap-2.5"
+            role="menu"
+          >
+            {actions.map(({ key, icon: Icon, label, run, primary }) => (
+              <motion.li
+                key={key}
+                variants={{ open: { opacity: 1, y: 0, scale: 1 }, closed: { opacity: 0, y: 16, scale: 0.9 } }}
+                transition={{ type: "spring", stiffness: 520, damping: 32 }}
               >
-                {items.length}
-              </motion.span>
-            )}
-          </AnimatePresence>
-        </a>
-        {supabaseConfigured && ready && !session && (
-          <a href="/login" className="flex h-12 items-center gap-2 rounded-full px-4 text-[14px] text-ink transition hover:bg-panel-2" aria-label={t("auth.signIn")}>
-            <LogIn className="size-5" />
-            <span className="hidden sm:inline">{t("auth.signIn")}</span>
-          </a>
+                <button
+                  role="menuitem"
+                  onClick={go(run)}
+                  className={
+                    primary
+                      ? "flex h-12 items-center gap-2.5 rounded-full bg-signal pl-4 pr-5 text-[15px] font-medium text-carbon shadow-[0_14px_40px_-12px_rgb(110_170_0/0.8)]"
+                      : "flex h-12 items-center gap-2.5 rounded-full border border-line bg-[var(--glass)] pl-4 pr-5 text-[15px] text-ink shadow-[0_14px_40px_-16px_rgb(0_0_0/0.45)] backdrop-blur-xl transition hover:border-line-strong"
+                  }
+                >
+                  <Icon className="size-5" /> {label}
+                </button>
+              </motion.li>
+            ))}
+          </motion.ul>
         )}
-      </div>
-    </motion.div>
+      </AnimatePresence>
+
+      <button
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-label={open ? t("dock.close") : t("dock.open")}
+        className="relative flex size-16 items-center justify-center rounded-full bg-signal text-carbon shadow-[0_18px_50px_-12px_rgb(110_170_0/0.85)] transition hover:brightness-105 active:scale-95"
+      >
+        {!open && <span aria-hidden className="absolute inset-0 animate-ping rounded-full bg-signal/40 [animation-duration:2.6s]" />}
+        <motion.span animate={{ rotate: open ? 135 : 0 }} transition={{ type: "spring", stiffness: 420, damping: 26 }} className="relative">
+          {open ? <Plus className="size-7" /> : <ScanBarcode className="size-7" />}
+        </motion.span>
+        <AnimatePresence>
+          {items.length > 0 && !open && (
+            <motion.span
+              key={items.length}
+              initial={{ scale: 0.4, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.4, opacity: 0 }}
+              className="absolute -right-0.5 -top-0.5 flex min-w-6 items-center justify-center rounded-full border-2 border-canvas bg-ink px-1.5 font-mono text-[11px] leading-5 text-canvas num"
+            >
+              {items.length}
+            </motion.span>
+          )}
+        </AnimatePresence>
+      </button>
+    </div>
   );
 }

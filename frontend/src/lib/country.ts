@@ -42,12 +42,12 @@ export const COUNTRIES: Country[] = [
   { code: "GR", flag: "🇬🇷", name: "Ελλάδα", ocr: ["ell"], off: "greece", guideline: "balanced" },
   { code: "SE", flag: "🇸🇪", name: "Sverige", ocr: ["swe"], off: "sweden", guideline: "balanced" },
   { code: "DK", flag: "🇩🇰", name: "Danmark", ocr: ["dan"], off: "denmark", guideline: "balanced" },
-  { code: "GB", flag: "🇬🇧", name: "United Kingdom", ocr: [], off: "united-kingdom", guideline: "uk-fsa" },
-  { code: "IE", flag: "🇮🇪", name: "Ireland", ocr: [], off: "ireland", guideline: "uk-fsa" },
-  { code: "US", flag: "🇺🇸", name: "United States", ocr: [], off: "united-states", guideline: "us-fda" },
-  { code: "CA", flag: "🇨🇦", name: "Canada", ocr: ["fra"], off: "canada", guideline: "us-fda" },
+  { code: "GB", flag: "🇬🇧", name: "United Kingdom", ocr: [], off: "united-kingdom", guideline: "balanced" },
+  { code: "IE", flag: "🇮🇪", name: "Ireland", ocr: [], off: "ireland", guideline: "balanced" },
+  { code: "US", flag: "🇺🇸", name: "United States", ocr: [], off: "united-states", guideline: "warning-labels" },
+  { code: "CA", flag: "🇨🇦", name: "Canada", ocr: ["fra"], off: "canada", guideline: "warning-labels" },
   { code: "MX", flag: "🇲🇽", name: "México", ocr: ["spa"], off: "mexico", guideline: "warning-labels" },
-  { code: "AU", flag: "🇦🇺", name: "Australia", ocr: [], off: "australia", guideline: "uk-fsa" },
+  { code: "AU", flag: "🇦🇺", name: "Australia", ocr: [], off: "australia", guideline: "balanced" },
   { code: "TR", flag: "🇹🇷", name: "Türkiye", ocr: ["tur"], off: "turkey", guideline: "balanced" },
 ];
 

@@ -418,7 +418,8 @@ html.theme-fade *::after {
 /* ───────────── Print (reports) ───────────── */
 @media print {
   @page { size: A4; margin: 14mm 12mm; }
-  html, html.dark, body, html.dark body { background: #fff !important; color: #000 !important; color-scheme: light; }
+  html, html.dark, body, html.dark body { background: #fff !important; color: #000 !important; color-scheme: light !important; }
+  :root, :root.dark { color-scheme: light !important; --canvas: #ffffff; }
   .grain, [data-scroll-progress] { display: none !important; }
   .report-paper { box-shadow: none !important; }
   .report-paper .text-pass { color: #047857 !important; }
