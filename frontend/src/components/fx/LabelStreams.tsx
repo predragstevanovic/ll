@@ -14,7 +14,11 @@ type Stream = { offset: number; outOffset: number; phase: number; amp: number; f
  * Perf: one 2D canvas, DPR capped at 1.5, paused off-screen and in hidden tabs,
  * single static frame for reduced motion. Re-reads colors on theme change.
  */
-export function LabelStreams({ className }: { className?: string }) {
+/** Where the streams converge, as fractions of the canvas: desktop (≥768 px) and phone. */
+export interface StreamFocus { x: number; y: number; mx: number; my: number }
+const HERO_FOCUS: StreamFocus = { x: 0.72, y: 0.46, mx: 0.5, my: 0.19 };
+
+export function LabelStreams({ className, focus: at = HERO_FOCUS }: { className?: string; focus?: StreamFocus }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -49,7 +53,7 @@ export function LabelStreams({ className }: { className?: string }) {
       verdictRgb = dark ? [lime, "255,255,255", lime] : [limeInk, "15,17,19", lime];
     };
 
-    const focus = () => ({ x: w < 768 ? w * 0.5 : w * 0.72, y: w < 768 ? h * 0.19 : h * 0.46 });
+    const focus = () => ({ x: w < 768 ? w * at.mx : w * at.x, y: w < 768 ? h * at.my : h * at.y });
 
     const pickVerdict = (): 0 | 1 | 2 => {
       const r = Math.random();
@@ -234,7 +238,7 @@ export function LabelStreams({ className }: { className?: string }) {
       window.removeEventListener("pointermove", onMove);
       document.removeEventListener("pointerleave", onLeave);
     };
-  }, []);
+  }, [at.x, at.y, at.mx, at.my]);
 
   return <canvas ref={ref} className={className} aria-hidden />;
 }
