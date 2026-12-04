@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { analyzeLabel, apiConfigured, confirmScan } from "@/lib/api";
 import { barcodeFromImage } from "@/lib/barcode";
-import { allergenHits, worst } from "@/lib/engine";
+import { clientOnlyHits, worst } from "@/lib/engine";
 import { prepareImage } from "@/lib/image";
 import * as l1 from "@/lib/l1-cache";
 import type { ManualEntry } from "@/lib/manual";
@@ -239,8 +239,8 @@ export function useLabelLens() {
 /** Allergens and ultra-processing are evaluated on the device, also for AI-read labels. */
 function mergeClientRules(view: ScanView, rules: RuleProfile): ScanView {
   if (view.subject || !view.status) return view;
-  const base = view.triggeredRules.filter((r) => !r.ruleId.startsWith("ALLERGEN"));
-  const extra = allergenHits(rules, view.ingredients);
+  const base = view.triggeredRules.filter((r) => !/^(ALLERGEN|AVOID_|MAX_FAT$)/.test(r.ruleId));
+  const extra = clientOnlyHits(rules, view.ingredients, view.nutrition?.fatG);
   const triggeredRules = [...base, ...extra];
   const status = extra.reduce((s, r) => worst(s, r.severity), base.reduce((s, r) => worst(s, r.severity), "PASS" as NonNullable<ScanView["status"]>));
   return { ...view, triggeredRules, status };

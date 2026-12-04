@@ -1,9 +1,18 @@
 import type { NutritionFacts } from "./types";
 
 /**
- * Turns OCR text of a nutrition table + ingredient list into structured values.
- * Pure and deterministic. Understands English and Serbian/Croatian/Bosnian
- * labels, with or without diacritics (OCR often drops them).
+ * Turns OCR text of a food label into structured values. Pure and deterministic.
+ *
+ * It reads the text as a stream, not line by line, because real labels come
+ * as ruled tables, two values per line ("Masti 7,36 g – Zasićenje 1,87 g"),
+ * multilingual rows whose value sits on the next line, and running sentences
+ * ("energija 1188kJ/286kcal, masti 22,9g, …"). For every nutrient name it takes
+ * the first amount that follows, before the next nutrient name. The first
+ * column after a name is per 100 g on EU labels, so the first hit wins.
+ *
+ * Understands Serbian/Croatian/Bosnian and English names (with or without
+ * diacritics, OCR often drops them), plus common CZ/RO/DE words on
+ * multilingual packs.
  */
 export interface ParsedLabel {
   nutrition: Partial<Record<keyof NutritionFacts, number>>;
@@ -13,74 +22,83 @@ export interface ParsedLabel {
 
 type Field = keyof NutritionFacts;
 
-// Order matters: more specific rows first, so "saturates" is not read as "fat".
-const ROWS: { field: Field; match: RegExp; skip?: RegExp }[] = [
-  { field: "saturatedFatG", match: /(saturat|zasicen|zasicene|zasic)/ },
-  { field: "sugarG", match: /(sugar|secer|seceri|šećer)/, skip: /(alkohol|polyol|poliol)/ },
-  { field: "carbohydrateG", match: /(carbohydrat|ugljen|ugljik|ugljeni|hidrat)/, skip: /(secer|sugar)/ },
-  { field: "fiberG", match: /(fibre|fiber|vlakn)/ },
-  { field: "proteinG", match: /(protein|belancevin|bjelancevin)/ },
-  { field: "saltG", match: /(^|[^a-z])(salt|so|sol|soli)([^a-z]|$)/, skip: /(sodium|natrij)/ },
-  { field: "fatG", match: /(^|[^a-z])(fat|fats|masti|mast|masnoc|masnoce|ukupne masti)([^a-z]|$)/, skip: /(saturat|zasic|kiselin|acid)/ },
+const NAMES: { field: Field; re: string }[] = [
+  { field: "saturatedFatG", re: "zasicen\\w*|zasicenje|saturat\\w*|nasycen\\w*|gesattigt\\w*|of which saturates" },
+  { field: "sugarG", re: "secer\\w*|sugars?|cukr\\w*|zahar\\w*|zucker" },
+  { field: "carbohydrateG", re: "ugljen\\w* hidrat\\w*|ugljikohidrat\\w*|ugljeni|carbohydrat\\w*|sacharid\\w*|glucide|kohlenhydrat\\w*" },
+  { field: "fiberG", re: "vlakn\\w*|fibre|fiber|vlaknin\\w*|ballaststoff\\w*|fibre alimentare" },
+  { field: "proteinG", re: "protein\\w*|belancevin\\w*|bjelancevin\\w*|bilkovin\\w*|eiweiss" },
+  { field: "saltG", re: "salt|so|sol|soli|sul|sare|salz" },
+  { field: "fatG", re: "masti|mast|masnoc\\w*|fat|fats|tuky|grasimi|fett" },
 ];
+const NAME_RE = new RegExp(`(?<![a-z])(${NAMES.map((n) => `(?<${n.field}>${n.re})`).join("|")})(?![a-z])`, "g");
 
-const strip = (s: string) =>
-  s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d");
+/** Per-character normalisation that keeps string length, so indexes stay aligned. */
+function normalise(raw: string): string {
+  let out = "";
+  for (const ch of raw.toLowerCase()) {
+    const base = ch === "đ" ? "d" : ch.normalize("NFD").replace(/[̀-ͯ]/g, "");
+    out += base.length === 1 ? base : base.length ? base[0] : " ";
+  }
+  return out
+    // OCR digit repair (same length): O→0 and l/I/|→1 inside numbers, decimal comma → dot.
+    .replace(/(?<=[\d<][.,]?)o(?=[\d.,\sgm%/]|$)/g, "0")
+    .replace(/(?<=\d[.,]?)[li|](?=[\d.,\sgm%/]|$)/g, "1")
+    .replace(/(\d),(\d)/g, "$1.$2")
+    .replace(/\s/g, " ");
+}
 
-/** OCR confuses O/0, l/1 and uses decimal commas. Only applied inside number-ish tokens. */
-const fixDigits = (s: string) =>
-  s
-    .replace(/(?<=[\d<][.,]?)[oO](?=[\d.,\sgm%]|$)/g, "0")
-    .replace(/(?<=\d[.,]?)[lI|](?=[\d.,\sgm%]|$)/g, "1")
-    .replace(/(\d),(\d)/g, "$1.$2");
+const AMOUNT = /(<\s*)?(\d{1,4}(?:\.\d{1,3})?)\s*(mg|µg|ug|g)?(?![\d.%])/;
 
-function firstAmount(text: string, field?: Field): number | null {
-  // A table value, not a percentage from the ingredient list ("cocoa 8%").
-  const m = fixDigits(text).match(/<?\s*(\d{1,4}(?:\.\d{1,3})?)\s*(mg|g)?(?![\d.%])/);
+function amountIn(window: string, field: Field): number | null {
+  const m = window.match(AMOUNT);
   if (!m) return null;
-  let token = m[1];
-  // OCR often reads the unit "g" as a trailing 9: "18,59" next to nothing → 18.5
-  // Same for "g" read as 8 ("18,58"); salt legitimately has two decimals ("0,45"), so not for salt.
-  if (!m[2] && (/^\d+\.\d9$/.test(token) || (field !== "saltG" && /^[1-9]\d*\.\d8$/.test(token)))) token = token.slice(0, -1);
+  if (m[3] === "µg" || m[3] === "ug") return null; // vitamins/minerals, never a macro
+  let token = m[2];
+  // OCR reads the unit "g" as a trailing digit: "18,59" / "18,58" → 18.5 (salt legitimately has two decimals).
+  if (!m[3] && (/^\d+\.\d9$/.test(token) || (field !== "saltG" && /^[1-9]\d*\.\d8$/.test(token)))) token = token.slice(0, -1);
   let v = parseFloat(token);
-  if (m[2] === "mg") v /= 1000;
-  return Number.isFinite(v) ? v : null;
+  if (m[3] === "mg") v /= 1000;
+  // Per 100 g nothing exceeds 100 g: a lost decimal separator ("283" → 28.3).
+  if (v > 100 && v / 10 <= 100) v = Math.round(v) / 10;
+  return Number.isFinite(v) && v <= 100 ? v : null;
 }
 
 export function parseLabel(raw: string): ParsedLabel {
-  const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const ingredients = findIngredients(raw);
+  let s = normalise(raw);
+
+  // The ingredient list mentions "šećer", "so"… with percentages: keep it out of the nutrient scan.
+  const span = ingredientSpan(s);
+  if (span) s = s.slice(0, span[0]) + " ".repeat(span[1] - span[0]) + s.slice(span[1]);
+
   const nutrition: ParsedLabel["nutrition"] = {};
 
-  for (const line of lines) {
-    const s = strip(line);
-    // Ingredient lists are long comma-separated sentences; nutrient rows are not.
-    if (INGREDIENTS_START.test(line) || (line.match(/,\s/g)?.length ?? 0) >= 3) continue;
+  const kcal = s.match(/(\d{1,4}(?:\.\d{1,2})?)\s*kcal/);
+  const kj = s.match(/(\d{2,5}(?:\.\d{1,2})?)\s*kj/);
+  if (kcal) nutrition.energyKcal = parseFloat(kcal[1]);
+  else if (kj) nutrition.energyKcal = Math.round(parseFloat(kj[1]) / 4.184);
 
-    // Energy: prefer kcal ("1676 kJ / 400 kcal" → 400).
-    if (nutrition.energyKcal == null && /(energ|kcal|kalorij)/.test(s)) {
-      const kcal = fixDigits(s).match(/(\d{1,4}(?:\.\d)?)\s*kcal/);
-      const kj = fixDigits(s).match(/(\d{2,5}(?:\.\d)?)\s*kj/);
-      if (kcal) nutrition.energyKcal = parseFloat(kcal[1]);
-      else if (kj) nutrition.energyKcal = Math.round(parseFloat(kj[1]) / 4.184);
-    }
+  const hits = [...s.matchAll(NAME_RE)].map((m) => ({
+    field: (Object.entries(m.groups ?? {}).find(([, v]) => v)?.[0] ?? "") as Field,
+    start: m.index ?? 0,
+    end: (m.index ?? 0) + m[0].length,
+  }));
 
-    for (const row of ROWS) {
-      if (nutrition[row.field] != null) continue;
-      const m = s.match(row.match);
-      if (!m || row.skip?.test(s)) continue;
-      // The value is the first amount after the row name (the per-100 g column comes first).
-      const after = line.slice(Math.min(line.length, (m.index ?? 0) + m[0].length));
-      let v = firstAmount(after, row.field);
-      // Per 100 g nothing exceeds 100 g: a lost decimal separator ("283" → 28.3).
-      if (v != null && v > 100 && v / 10 <= 100) v = Math.round(v) / 10;
-      if (v != null && v <= 100) nutrition[row.field] = v;
-      break; // one field per line
-    }
+  for (let i = 0; i < hits.length; i++) {
+    const h = hits[i];
+    if (!h.field || nutrition[h.field] != null) continue;
+    // "saturated fat" / "zasićene masti": the fat word belongs to the saturates row.
+    if (h.field === "fatG" && /(saturat|zasic|nasycen)\w*\W{0,3}$/.test(s.slice(Math.max(0, h.start - 14), h.start))) continue;
+    // "Salt equivalent" style words are fine; a lone "so"/"sol" deep inside prose is not a row name.
+    const next = hits.slice(i + 1).find((x) => x.field && x.field !== h.field);
+    const stop = Math.min(next ? next.start : s.length, h.end + 90);
+    const v = amountIn(s.slice(h.end, stop).replace(/\d+(\.\d+)?\s*kj|\d+(\.\d+)?\s*kcal/g, " "), h.field);
+    if (v != null) nutrition[h.field] = v;
   }
 
   sanitize(nutrition);
-
-  return { nutrition, ingredients: findIngredients(raw), found: Object.keys(nutrition).length };
+  return { nutrition, ingredients, found: Object.keys(nutrition).length };
 }
 
 /** Physical consistency checks that repair typical OCR slips. Mutates and returns `n`. */
@@ -98,8 +116,8 @@ export function sanitize(n: ParsedLabel["nutrition"]) {
 
 /**
  * Energy must roughly equal 9·fat + 4·carbs + 4·protein + 2·fibre. When it
- * doesn't, try each macro at /10 (a lost decimal separator) and keep the
- * combination that best explains the declared kcal.
+ * clearly doesn't, try each macro at /10 (a lost decimal separator) and keep
+ * the combination that best explains the declared kcal.
  */
 function energyCheck(n: ParsedLabel["nutrition"]) {
   const kcal = n.energyKcal;
@@ -119,8 +137,17 @@ function energyCheck(n: ParsedLabel["nutrition"]) {
   if (best !== base && bestErr / kcal < 0.15) for (const k of macros) n[k] = Math.round(best[k] * 100) / 100;
 }
 
-const INGREDIENTS_START = /(ingredients|sastojci|sastav|sestavine|zutaten)\s*[:\-–]?\s*/i;
-const INGREDIENTS_END = /\b(nutrition|hranljiv|hranjiv|nutritiv|prosecn|prosječn|average|čuvati|cuvati|store|best before|najbolje|upotrebiti|rok|neto|net |proizvo|uvoznik|zemlja porekla|may contain|može sadržati|moze sadrzati)/i;
+const INGREDIENTS_START = /(ingredients|sastojci|sastav|sestavine|zutaten|slozeni)\s*[:\-–]?\s*/i;
+const INGREDIENTS_END = /\b(nutrition|hranljiv|hranjiv|nutritiv|prosecn|prosječn|prosečn|average|čuvati|cuvati|uslov|store|best before|najbolje|upotrebiti|rok|neto|net |proizvo|uvoznik|zemlja porekla|alergen|may contain|može sadržati|moze sadrzati|mogu[cć]e prisustvo)/i;
+
+function ingredientSpan(s: string): [number, number] | null {
+  const m = s.match(/(ingredients|sastojci|sastav|zutaten|slozeni)\s*[:\-–]/);
+  if (!m || m.index == null) return null;
+  const from = m.index;
+  const rest = s.slice(from + m[0].length);
+  const end = rest.search(/(nutrition|hranljiv|hranjiv|nutritiv|prosecn|average|cuvati|uslov|store|best before|najbolje|upotrebiti|alergen|energ)/);
+  return [from, from + m[0].length + (end > 0 ? end : Math.min(rest.length, 500))];
+}
 
 function findIngredients(raw: string): string {
   const flat = raw.replace(/\s*\n\s*/g, " ");
@@ -129,6 +156,5 @@ function findIngredients(raw: string): string {
   const rest = flat.slice(start).replace(INGREDIENTS_START, "");
   const end = rest.search(INGREDIENTS_END);
   const body = (end > 0 ? rest.slice(0, end) : rest.slice(0, 600)).trim();
-  // Keep "may contain" lines out of the main list; they are traces, not ingredients.
   return body.replace(/[.;]\s*$/, "").slice(0, 1200);
 }

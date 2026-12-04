@@ -9,7 +9,7 @@ import type { ScanView, Status, TriggeredRule } from "./types";
  */
 export function ruleText(r: TriggeredRule, t: T): string {
   const id = r.ruleId;
-  if (id === "MAX_SUGAR" || id === "MAX_SALT" || id === "MAX_SAT_FAT") {
+  if (id === "MAX_SUGAR" || id === "MAX_SALT" || id === "MAX_SAT_FAT" || id === "MAX_FAT") {
     const n = t(`nut.${id}`);
     if (r.actual === "n/a") return t("rule.missing", { n });
     return t(r.severity === "FAIL" ? "rule.exceeds" : "rule.close", { n });
@@ -25,6 +25,10 @@ export function ruleText(r: TriggeredRule, t: T): string {
     return t("rule.diet", { d: hasKey(key) ? t(key).toLowerCase() : id.slice(8), x: r.actual });
   }
   if (id === "ULTRA_PROCESSED") return t("rule.upf");
+  if (id.startsWith("AVOID_")) {
+    const key = `avoid.${id.slice(6)}`;
+    return t("rule.avoid", { x: r.actual, c: hasKey(key) ? t(key).toLowerCase() : id.slice(6) });
+  }
   if (id === "HIGH_RISK_ADDITIVE" || id === "MODERATE_ADDITIVE") {
     const a = ADDITIVES[r.actual.toUpperCase()];
     const x = a ? `${a.code} ${a.canonicalName}` : r.actual;

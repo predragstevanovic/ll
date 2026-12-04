@@ -21,10 +21,10 @@ export interface EngineInput {
 const WARN_RATIO = 0.8;
 
 const DIET_TERMS: Record<string, string[]> = {
-  VEGAN: ["milk", "whey", "casein", "lactose", "butter", "cream", "cheese", "egg", "honey", "gelatin", "gelatine", "beef", "pork", "chicken", "fish", "anchovy", "e120", "carmine", "e441", "e542", "e904", "shellac"],
-  VEGETARIAN: ["gelatin", "gelatine", "beef", "pork", "chicken", "fish", "anchovy", "e120", "carmine", "e441", "e542", "rennet"],
-  GLUTEN_FREE: ["wheat", "barley", "rye", "spelt", "gluten", "malt", "semolina", "triticale"],
-  LACTOSE_FREE: ["milk", "lactose", "whey", "cream", "butter", "cheese", "milk powder"],
+  VEGAN: ["milk", "whey", "casein", "lactose", "butter", "cream", "cheese", "egg", "honey", "gelatin", "gelatine", "beef", "pork", "chicken", "fish", "anchovy", "e120", "carmine", "e441", "e542", "e904", "shellac", "mleko", "mleka", "surutka", "kazein", "laktoza", "maslac", "pavlaka", "sir", "jaja", "jaje", "med", "želatin", "zelatin", "meso", "svinjetina", "govedina", "piletina", "riba", "tuna"],
+  VEGETARIAN: ["gelatin", "gelatine", "beef", "pork", "chicken", "fish", "anchovy", "e120", "carmine", "e441", "e542", "rennet", "želatin", "zelatin", "meso", "svinjetina", "govedina", "piletina", "riba", "tuna", "sirište", "siriste"],
+  GLUTEN_FREE: ["wheat", "barley", "rye", "spelt", "gluten", "malt", "semolina", "triticale", "pšenica", "psenica", "pšenično", "psenicno", "raž", "ječam", "jecam", "spelta", "griz", "slad"],
+  LACTOSE_FREE: ["milk", "lactose", "whey", "cream", "butter", "cheese", "milk powder", "mleko", "mleka", "laktoza", "surutka", "pavlaka", "maslac", "sir", "mleko u prahu"],
 };
 const DIET_ALLERGENS: Record<string, string[]> = {
   VEGAN: ["milk", "eggs", "fish", "crustaceans", "molluscs"],
@@ -33,22 +33,36 @@ const DIET_ALLERGENS: Record<string, string[]> = {
   LACTOSE_FREE: ["milk"],
 };
 
+/**
+ * Ingredient groups (rules.avoid). Serbian/Croatian and English, with and
+ * without diacritics, because labels are read by OCR. Whole-word matches.
+ */
+const AVOID_TERMS: Record<string, string[]> = {
+  spicy: ["chili", "chilli", "čili", "cili", "ljuta paprika", "ljute paprike", "ljuta", "ljuti", "ljuto", "ljute papričice", "papričica", "papricica", "feferon", "feferoni", "kajenski biber", "kajenska paprika", "cayenne", "jalapeño", "jalapeno", "habanero", "kapsaicin", "capsaicin", "tabasco", "sriracha", "harissa", "wasabi", "hot pepper", "hot sauce", "ljuti sos", "aleva paprika ljuta", "peperoncino"],
+  pork: ["pork", "svinjetina", "svinjsko", "svinjska", "svinjski", "svinjske", "svinjsko meso", "svinjska mast", "mast svinjska", "slanina", "bacon", "ham", "šunka", "sunka", "lard", "gelatin", "gelatine", "želatin", "zelatin", "želatina", "zelatina", "e441", "prosciutto", "pršut", "prsut", "čvarci", "cvarci"],
+  alcohol: ["alcohol", "alkohol", "etanol", "ethanol", "rum", "vino", "wine", "pivo", "beer", "liker", "liqueur", "rakija", "brandy", "konjak", "cognac", "whisky", "viski", "vodka", "votka", "e1510"],
+  caffeine: ["caffeine", "kofein", "coffee", "kafa", "kava", "guarana", "mate", "taurin", "taurine", "energy drink", "zeleni čaj", "green tea", "kola orah", "cola nut"],
+  sweeteners: ["aspartam", "aspartame", "acesulfam", "acesulfame", "acesulfam k", "saharin", "saccharin", "sukraloza", "sucralose", "ciklamat", "cyclamate", "steviol", "stevia", "stevija", "sorbitol", "maltitol", "ksilitol", "xylitol", "eritritol", "erythritol", "zaslađivač", "zasladjivac", "zaslađivači", "sweetener", "sweeteners", "e420", "e421", "e950", "e951", "e952", "e953", "e954", "e955", "e960", "e961", "e962", "e965", "e966", "e967", "e968"],
+  "palm-oil": ["palm oil", "palmino ulje", "palmina mast", "palmina masnoća", "palm fat", "palmino", "palmina", "palm kernel", "palmitinsko", "biljna mast (palma)", "palma"],
+  msg: ["mononatrijum glutamat", "mononatrijum-glutamat", "natrijum glutamat", "monosodium glutamate", "msg", "glutamat", "glutamate", "e621", "e620", "e622", "e623", "e624", "e625", "pojačivač ukusa", "pojacivac ukusa", "flavour enhancer", "flavor enhancer"],
+};
+
 /** Keyword fallback when a label has no structured allergen list (photo / manual). */
 const ALLERGEN_TERMS: Record<string, string[]> = {
-  gluten: ["wheat", "barley", "rye", "spelt", "gluten", "kamut", "semolina"],
-  milk: ["milk", "lactose", "whey", "casein", "butter", "cream", "cheese", "yoghurt", "yogurt"],
-  eggs: ["egg", "eggs", "albumin"],
-  nuts: ["almond", "almonds", "hazelnut", "hazelnuts", "walnut", "walnuts", "cashew", "cashews", "pecan", "pistachio", "macadamia"],
-  peanuts: ["peanut", "peanuts", "groundnut"],
-  soybeans: ["soy", "soya", "soybean", "soybeans"],
-  fish: ["fish", "anchovy", "tuna", "salmon", "cod"],
-  crustaceans: ["shrimp", "prawn", "prawns", "crab", "lobster", "crustacean"],
-  molluscs: ["mussel", "mussels", "oyster", "squid", "clam", "octopus", "mollusc"],
-  "sesame-seeds": ["sesame"],
-  celery: ["celery"],
-  mustard: ["mustard"],
-  lupin: ["lupin"],
-  "sulphur-dioxide-and-sulphites": ["sulphite", "sulphites", "sulfite", "sulfites", "sulphur dioxide", "e220", "e221", "e222", "e223", "e224", "e226", "e227", "e228"],
+  gluten: ["wheat", "barley", "rye", "spelt", "gluten", "kamut", "semolina", "pšenica", "psenica", "pšenično", "psenicno", "pšenični", "raž", "raz", "ražano", "ječam", "jecam", "ječmeni", "spelta", "pir", "ovas", "zob", "griz", "durum"],
+  milk: ["milk", "lactose", "whey", "casein", "butter", "cream", "cheese", "yoghurt", "yogurt", "mleko", "mlijeko", "mlečni", "mlecni", "mleka", "laktoza", "surutka", "kazein", "maslac", "pavlaka", "vrhnje", "sir", "jogurt", "mileram", "mlečna mast"],
+  eggs: ["egg", "eggs", "albumin", "jaja", "jaje", "jaja u prahu", "jajni", "belance", "žumance", "zumance"],
+  nuts: ["almond", "almonds", "hazelnut", "hazelnuts", "walnut", "walnuts", "cashew", "cashews", "pecan", "pistachio", "macadamia", "lešnik", "lesnik", "lešnici", "lesnici", "badem", "bademi", "orah", "orasi", "indijski orah", "pistać", "pistac", "makadamija"],
+  peanuts: ["peanut", "peanuts", "groundnut", "kikiriki"],
+  soybeans: ["soy", "soya", "soybean", "soybeans", "soja", "soje", "sojin", "sojino", "sojina", "sojinog"],
+  fish: ["fish", "anchovy", "tuna", "salmon", "cod", "riba", "ribe", "ribu", "riblje", "riblji", "tuna", "tune", "tunjevina", "losos", "sardina", "sardine", "bakalar", "inćun", "incun"],
+  crustaceans: ["shrimp", "prawn", "prawns", "crab", "lobster", "crustacean", "rakovi", "rak", "škampi", "skampi", "kozice", "jastog"],
+  molluscs: ["mussel", "mussels", "oyster", "squid", "clam", "octopus", "mollusc", "školjke", "skoljke", "dagnje", "lignje", "hobotnica", "mekušci", "mekusci"],
+  "sesame-seeds": ["sesame", "susam", "susama", "tahini"],
+  celery: ["celery", "celer", "celera"],
+  mustard: ["mustard", "slačica", "slacica", "senf", "gorušica", "gorusica"],
+  lupin: ["lupin", "lupina", "vučji bob", "vucji bob"],
+  "sulphur-dioxide-and-sulphites": ["sulphite", "sulphites", "sulfite", "sulfites", "sulphur dioxide", "e220", "e221", "e222", "e223", "e224", "e226", "e227", "e228", "sulfit", "sulfiti", "sumpor dioksid", "sumpor-dioksid"],
 };
 
 const label = (id: string) => ALLERGENS.find((a) => a.id === id)?.label ?? id;
@@ -62,6 +76,7 @@ export function evaluate(rules: RuleProfile, input: EngineInput) {
   threshold(fired, "MAX_SUGAR", "Sugar", n.sugarG, rules.maxSugarPer100g);
   threshold(fired, "MAX_SALT", "Salt", n.saltG, rules.maxSaltPer100g);
   threshold(fired, "MAX_SAT_FAT", "Saturated fat", n.saturatedFatG, rules.maxSatFatPer100g);
+  if (rules.maxFatPer100g != null) threshold(fired, "MAX_FAT", "Fat", n.fatG, rules.maxFatPer100g);
 
   const hay = [...input.ingredients.map((i) => i.toLowerCase()), ...input.additiveCodes.map((c) => c.toLowerCase().replace(/\s/g, ""))];
   const declared = new Set(input.allergens ?? []);
@@ -75,6 +90,7 @@ export function evaluate(rules: RuleProfile, input: EngineInput) {
   }
 
   fired.push(...allergenRules(rules, declared, traces));
+  fired.push(...avoidRules(rules, hay));
 
   const analysis = new Set(input.analysis ?? []);
   for (const tag of rules.dietaryTags) {
@@ -108,6 +124,26 @@ function allergenRules(rules: RuleProfile, declared: Set<string>, traces: Set<st
     if (declared.has(id)) out.push({ ruleId: "ALLERGEN", severity: "FAIL", message: `Contains ${label(id).toLowerCase()}, which is on your allergy list`, actual: id, threshold: "allergy" });
     else if (traces.has(id)) out.push({ ruleId: "ALLERGEN_TRACES", severity: "WARN", message: `May contain traces of ${label(id).toLowerCase()}`, actual: id, threshold: "allergy · traces" });
   }
+  return out;
+}
+
+function avoidRules(rules: RuleProfile, hay: string[]): TriggeredRule[] {
+  const out: TriggeredRule[] = [];
+  for (const id of rules.avoid ?? []) {
+    const hit = (AVOID_TERMS[id] ?? []).find((t) => hay.some((h) => containsWord(h, t)));
+    if (hit) out.push({ ruleId: `AVOID_${id}`, severity: "FAIL", message: `Contains ${hit} (${id})`, actual: hit, threshold: id });
+  }
+  return out;
+}
+
+/**
+ * Rules the backend doesn't know (allergens, avoid groups, total fat), applied
+ * to a scan that came back from the AI path.
+ */
+export function clientOnlyHits(rules: RuleProfile, ingredients: string[], fatG: number | null | undefined): TriggeredRule[] {
+  const out = allergenHits(rules, ingredients);
+  out.push(...avoidRules(rules, [...ingredients.map((i) => i.toLowerCase()), ...findECodes(ingredients.join(", ")).map((c) => c.toLowerCase())]));
+  if (rules.maxFatPer100g != null) threshold(out, "MAX_FAT", "Fat", fatG ?? null, rules.maxFatPer100g);
   return out;
 }
 

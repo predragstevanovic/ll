@@ -11,6 +11,8 @@ export const DEFAULT_RULES: RuleProfile = {
   dietaryTags: [],
   allergens: [],
   avoidUltraProcessed: false,
+  maxFatPer100g: null,
+  avoid: [],
 };
 
 /** Old stored profiles may predate newer fields. */
@@ -35,14 +37,35 @@ export const ALLERGENS = [
   { id: "sulphur-dioxide-and-sulphites", label: "Sulphites" },
 ] as const;
 
+/** Ingredient groups a person avoids for taste, faith, health or pregnancy. */
+export const AVOID = ["spicy", "pork", "alcohol", "caffeine", "sweeteners", "palm-oil", "msg"] as const;
+
+/** Fields a preset owns: picking a preset resets them, so presets don't pile up. */
+const PRESET_BASE: Partial<RuleProfile> = { avoidUltraProcessed: false, maxFatPer100g: null, avoid: [] };
+
 /** One-tap starting points. Based on UK FSA "low / high" per-100 g bands; not medical advice. */
-export const PRESETS: { id: string; label: string; hint: string; patch: Partial<RuleProfile> }[] = [
-  { id: "balanced", label: "Balanced", hint: "Avoid anything rated HIGH", patch: { maxSugarPer100g: 22.5, maxSaltPer100g: 1.5, maxSatFatPer100g: 5 } },
-  { id: "low-sugar", label: "Low sugar", hint: "Diabetes-friendly sugar limit", patch: { maxSugarPer100g: 5, maxSaltPer100g: 1.5, maxSatFatPer100g: 5 } },
-  { id: "heart", label: "Heart", hint: "Low saturated fat and salt", patch: { maxSugarPer100g: 15, maxSaltPer100g: 0.6, maxSatFatPer100g: 1.5 } },
-  { id: "blood-pressure", label: "Low salt", hint: "For blood pressure", patch: { maxSugarPer100g: 22.5, maxSaltPer100g: 0.3, maxSatFatPer100g: 5 } },
-  { id: "kids", label: "Kids", hint: "Low sugar, low salt, no ultra-processed", patch: { maxSugarPer100g: 10, maxSaltPer100g: 0.6, maxSatFatPer100g: 5, avoidUltraProcessed: true } },
-];
+export const PRESETS: { id: string; patch: Partial<RuleProfile> }[] = [
+  { id: "balanced", patch: { maxSugarPer100g: 22.5, maxSaltPer100g: 1.5, maxSatFatPer100g: 5 } },
+  { id: "heart", patch: { maxSugarPer100g: 15, maxSaltPer100g: 0.6, maxSatFatPer100g: 1.5, maxFatPer100g: 17.5, avoid: ["palm-oil"] } },
+  { id: "low-fat", patch: { maxSugarPer100g: 22.5, maxSaltPer100g: 1.5, maxSatFatPer100g: 1.5, maxFatPer100g: 3 } },
+  { id: "low-sugar", patch: { maxSugarPer100g: 5, maxSaltPer100g: 1.5, maxSatFatPer100g: 5, avoid: [] } },
+  { id: "blood-pressure", patch: { maxSugarPer100g: 22.5, maxSaltPer100g: 0.3, maxSatFatPer100g: 5, avoid: ["msg"] } },
+  { id: "no-spicy", patch: { maxSugarPer100g: 22.5, maxSaltPer100g: 1.5, maxSatFatPer100g: 5, avoid: ["spicy"] } },
+  { id: "stomach", patch: { maxSugarPer100g: 15, maxSaltPer100g: 1.2, maxSatFatPer100g: 5, maxFatPer100g: 10, avoid: ["spicy", "caffeine", "alcohol"] } },
+  { id: "weight", patch: { maxSugarPer100g: 5, maxSaltPer100g: 1.5, maxSatFatPer100g: 3, maxFatPer100g: 10, avoidUltraProcessed: true } },
+  { id: "pregnancy", patch: { maxSugarPer100g: 15, maxSaltPer100g: 1.5, maxSatFatPer100g: 5, avoid: ["alcohol", "caffeine", "sweeteners"] } },
+  { id: "kids", patch: { maxSugarPer100g: 10, maxSaltPer100g: 0.6, maxSatFatPer100g: 5, avoidUltraProcessed: true, avoid: ["caffeine", "sweeteners", "spicy"] } },
+  { id: "halal", patch: { maxSugarPer100g: 22.5, maxSaltPer100g: 1.5, maxSatFatPer100g: 5, avoid: ["pork", "alcohol"] } },
+  { id: "clean", patch: { maxSugarPer100g: 22.5, maxSaltPer100g: 1.5, maxSatFatPer100g: 5, avoidUltraProcessed: true, avoid: ["sweeteners", "palm-oil", "msg"] } },
+].map((p) => ({ ...p, patch: { ...PRESET_BASE, ...p.patch } }));
+
+/** True when the current rules are exactly what the preset sets. */
+export function presetActive(p: (typeof PRESETS)[number], r: RuleProfile): boolean {
+  return Object.entries(p.patch).every(([k, v]) => {
+    const cur = r[k as keyof RuleProfile];
+    return Array.isArray(v) ? Array.isArray(cur) && [...cur].sort().join() === [...v].sort().join() : cur === v;
+  });
+}
 
 /**
  * Content fingerprint used as the client-side rule version: changing any rule
@@ -57,6 +80,8 @@ export function ruleFingerprint(r: RuleProfile): number {
     [...r.dietaryTags].sort().join(","),
     [...(r.allergens ?? [])].sort().join(","),
     r.avoidUltraProcessed ? "upf" : "",
+    r.maxFatPer100g == null ? "" : r.maxFatPer100g.toFixed(2),
+    [...(r.avoid ?? [])].sort().join(","),
   ].join("|");
   let h = 0x811c9dc5;
   for (let i = 0; i < canonical.length; i++) {

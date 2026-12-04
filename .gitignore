@@ -14,3 +14,6 @@ build/
 *.log
 .DS_Store
 label lense.jpg
+
+# Real label photos (contain GPS EXIF) — local test set only
+declaration examples/

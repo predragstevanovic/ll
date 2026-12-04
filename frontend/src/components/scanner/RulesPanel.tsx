@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useT, type Key } from "@/lib/i18n";
 import clsx from "clsx";
 import { Plus, X } from "lucide-react";
-import { ALLERGENS, DIETARY_TAGS, PRESETS } from "@/lib/rules";
+import { ALLERGENS, AVOID, DIETARY_TAGS, PRESETS, presetActive } from "@/lib/rules";
 import type { RuleProfile } from "@/lib/types";
 
 const LIMITS = [
@@ -37,13 +37,13 @@ export function RulesPanel({ rules, onChange }: { rules: RuleProfile; onChange: 
           <span className="mb-2 block text-[14px] text-ink">{t("rp.quick")}</span>
           <div className="flex flex-wrap gap-2">
             {PRESETS.map((p) => {
-              const on = Object.entries(p.patch).every(([k, v]) => rules[k as keyof RuleProfile] === v);
+              const on = presetActive(p, rules);
               return (
                 <button
                   key={p.id}
                   title={t(`preset.${p.id}.hint` as Key)}
                   aria-pressed={on}
-                  onClick={() => onChange({ ...rules, avoidUltraProcessed: false, ...p.patch })}
+                  onClick={() => onChange({ ...rules, ...p.patch })}
                   className={clsx(
                     "h-8 rounded-full border px-3.5 text-[13px] transition duration-300",
                     on ? "border-ink bg-ink text-canvas" : "border-line text-ink-dim hover:border-line-strong hover:text-ink",
@@ -73,6 +73,58 @@ export function RulesPanel({ rules, onChange }: { rules: RuleProfile; onChange: 
             />
           </label>
         ))}
+
+        <div className="block">
+          <div className="mb-2 flex items-baseline justify-between">
+            <span className="text-[14px] text-ink">{t("rp.fat")}</span>
+            {rules.maxFatPer100g == null ? (
+              <button onClick={() => onChange({ ...rules, maxFatPer100g: 17.5 })} className="font-mono text-[12px] text-ink-faint underline-offset-4 hover:text-ink hover:underline">
+                {t("rp.fatOff")} · {t("rp.fatOn")}
+              </button>
+            ) : (
+              <span className="flex items-center gap-2">
+                <span className="font-mono text-[13px] text-signal-ink num">≤ {rules.maxFatPer100g.toFixed(1)} g/100g</span>
+                <button aria-label={t("rp.remove", { x: t("rp.fat") })} onClick={() => onChange({ ...rules, maxFatPer100g: null })} className="text-ink-faint hover:text-ink">
+                  <X className="size-3.5" />
+                </button>
+              </span>
+            )}
+          </div>
+          {rules.maxFatPer100g != null && (
+            <input
+              type="range"
+              min={0}
+              max={60}
+              step={0.5}
+              aria-label={t("rp.fat")}
+              value={rules.maxFatPer100g}
+              onChange={(e) => onChange({ ...rules, maxFatPer100g: Number(e.target.value) })}
+              className="h-1 w-full cursor-pointer appearance-none rounded-full bg-line-strong accent-[var(--color-signal-ink)]"
+            />
+          )}
+        </div>
+
+        <div>
+          <span className="mb-2 block text-[14px] text-ink">{t("rp.avoid")}</span>
+          <div className="flex flex-wrap gap-1.5">
+            {AVOID.map((id) => {
+              const on = rules.avoid.includes(id);
+              return (
+                <button
+                  key={id}
+                  aria-pressed={on}
+                  onClick={() => onChange({ ...rules, avoid: on ? rules.avoid.filter((x) => x !== id) : [...rules.avoid, id] })}
+                  className={clsx(
+                    "h-7 rounded-full border px-3 text-[12px] transition duration-300",
+                    on ? "border-warn bg-warn text-carbon" : "border-line text-ink-dim hover:border-line-strong hover:text-ink",
+                  )}
+                >
+                  {t(`avoid.${id}`)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         <div>
           <span className="mb-2 block text-[14px] text-ink">{t("rp.diet")}</span>

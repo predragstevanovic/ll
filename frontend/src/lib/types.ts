@@ -114,6 +114,10 @@ export interface RuleProfile {
   /** EU-14 allergen ids (Open Food Facts naming). Evaluated on the device. */
   allergens: string[];
   avoidUltraProcessed: boolean;
+  /** Total fat limit per 100 g; null = no limit. Evaluated on the device. */
+  maxFatPer100g: number | null;
+  /** Ingredient groups to avoid (spicy, pork, alcohol…), see AVOID in rules.ts. */
+  avoid: string[];
 }
 
 export interface TelemetrySummary {
