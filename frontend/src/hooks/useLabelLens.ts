@@ -2,13 +2,17 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { analyzeLabel, apiConfigured, confirmScan } from "@/lib/api";
-import { demoScan } from "@/lib/demo";
+import { barcodeFromImage } from "@/lib/barcode";
+import { allergenHits, worst } from "@/lib/engine";
 import { prepareImage } from "@/lib/image";
 import * as l1 from "@/lib/l1-cache";
-import { DEFAULT_RULES, withVersion } from "@/lib/rules";
+import type { ManualEntry } from "@/lib/manual";
+import { fetchProduct, ProductNotFound, rankAlternatives, searchCategory, validBarcode, type Alternative, type OffProduct } from "@/lib/off";
+import { DEFAULT_RULES, normalizeRules, withVersion } from "@/lib/rules";
+import { evaluateSubject, subjectKey, type Subject } from "@/lib/subject";
 import { ApiError, type NutritionFacts, type RuleProfile, type ScanView } from "@/lib/types";
 
-export type Phase = "idle" | "preparing" | "analyzing" | "pending" | "confirming" | "done" | "error";
+export type Phase = "idle" | "preparing" | "lookup" | "analyzing" | "pending" | "confirming" | "done" | "error";
 
 export interface UploadStats {
   bytesBefore: number;
@@ -16,7 +20,14 @@ export interface UploadStats {
   preview: string;
 }
 
-/** Owns the scan lifecycle: L1 lookup → network → HITL gate → L1 write. */
+const MAX_COMPARE = 3;
+
+/**
+ * Owns the scan lifecycle. Three ways in:
+ *  - barcode (camera, photo or typed) → Open Food Facts → rule engine   · free, no AI
+ *  - typed values                       → rule engine                     · free, no AI
+ *  - label photo without a barcode      → backend vision model (when configured)
+ */
 export function useLabelLens() {
   const [rules, setRulesState] = useState<RuleProfile>(() => withVersion(DEFAULT_RULES));
   const [phase, setPhase] = useState<Phase>("idle");
@@ -24,39 +35,101 @@ export function useLabelLens() {
   const [error, setError] = useState<ApiError | null>(null);
   const [recent, setRecent] = useState<ScanView[]>([]);
   const [upload, setUpload] = useState<UploadStats | null>(null);
+  const [candidates, setCandidates] = useState<{ for: string; items: OffProduct[]; loading: boolean; failed?: boolean } | null>(null);
+  const [compare, setCompare] = useState<Subject[]>([]);
   const abort = useRef<AbortController | null>(null);
   const pendingMeta = useRef<{ clientHash: string; thumbnail?: string } | null>(null);
 
   useEffect(() => {
-    l1.loadProfile().then((p) => p && setRulesState(withVersion(p))).catch(() => {});
+    l1.loadProfile().then((p) => p && setRulesState(normalizeRules(p))).catch(() => {});
     l1.recentScans().then(setRecent).catch(() => {});
   }, []);
 
+  const remember = useCallback(async (view: ScanView, ruleVersion: number) => {
+    if (view.state !== "COMPLETE" || view.source === "DEMO") return;
+    await l1.putScan(view, view.subject ? 0 : ruleVersion).catch(() => {});
+    setRecent(await l1.recentScans().catch(() => []));
+  }, []);
+
+  /** Rule change: anything evaluated on the device re-runs immediately. */
   const setRules = useCallback((next: RuleProfile) => {
     const versioned = withVersion(next);
     setRulesState(versioned);
     l1.saveProfile(versioned).catch(() => {});
+    setScan((s) => (s?.subject ? evaluateSubject(s.subject, versioned, s) : s && mergeClientRules(s, versioned)));
   }, []);
 
-  // L1 is keyed by the *client* rule fingerprint: the key the next lookup will use.
-  const remember = useCallback(async (view: ScanView, clientRuleVersion: number) => {
-    if (view.state !== "COMPLETE") return;
-    await l1.putScan(view, clientRuleVersion).catch(() => {});
-    setRecent(await l1.recentScans().catch(() => []));
-  }, []);
-
-  const scanFile = useCallback(async (file: File, question: string) => {
+  const begin = () => {
     abort.current?.abort();
     const ctrl = new AbortController();
     abort.current = ctrl;
     setError(null);
-    setPhase("preparing");
+    return ctrl;
+  };
 
+  const loadCandidates = useCallback((product: OffProduct) => {
+    const key = product.code;
+    setCandidates({ for: key, items: [], loading: true });
+    searchCategory(product)
+      .then((items) => setCandidates((c) => (c?.for === key ? { for: key, items, loading: false } : c)))
+      .catch(() => setCandidates((c) => (c?.for === key ? { ...c, loading: false, failed: true } : c)));
+  }, []);
+
+  const show = useCallback(async (subject: Subject) => {
+    const view = evaluateSubject(subject, rules);
+    setScan(view);
+    setPhase("done");
+    await remember(view, rules.ruleVersion);
+    if (subject.kind === "off") loadCandidates(subject.product);
+    else {
+      setCandidates(null);
+    }
+  }, [rules, remember, loadCandidates]);
+
+  const scanBarcode = useCallback(async (raw: string) => {
+    const code = raw.replace(/\D/g, "");
+    const ctrl = begin();
+    if (!validBarcode(code)) {
+      setError(new ApiError("INVALID_BARCODE", "That doesn't look like a product barcode. Check the 8 or 13 digits under the bars.", 0));
+      setPhase("error");
+      return;
+    }
+    setUpload(null);
+    setPhase("lookup");
+    const t0 = performance.now();
+    try {
+      const product = await fetchProduct(code, ctrl.signal);
+      await show({ kind: "off", product, fetchMs: Math.round(performance.now() - t0) });
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return;
+      setError(e instanceof ProductNotFound
+        ? new ApiError("PRODUCT_NOT_FOUND", `Barcode ${code} isn't in the open product database yet. Type the values from the label instead; it takes about 20 seconds.`, 404)
+        : new ApiError("LOOKUP_FAILED", "The product database didn't answer. Check your connection and try again.", 0));
+      setPhase("error");
+    }
+  }, [show]);
+
+  const scanFile = useCallback(async (file: File, question: string) => {
+    const ctrl = begin();
+    setPhase("preparing");
     try {
       const img = await prepareImage(file);
       setUpload({ bytesBefore: img.bytesBefore, bytesAfter: img.bytesAfter, preview: img.thumbnail });
 
-      // L1: identical photo + identical rules → render instantly, zero network.
+      // A barcode in the photo is the free, exact path: try it first.
+      const code = await barcodeFromImage(file);
+      if (code && validBarcode(code) && !question.trim()) return scanBarcode(code);
+
+      if (!apiConfigured) {
+        setError(new ApiError(
+          "NO_BARCODE_FOUND",
+          "No barcode in this photo. Reading the label text itself needs the AI reader, which isn't switched on. Photograph the barcode, type its number, or enter the values by hand.",
+          0,
+        ));
+        setPhase("error");
+        return;
+      }
+
       if (!question.trim()) {
         const hit = await l1.getScan(img.dHash, rules.ruleVersion).catch(() => undefined);
         if (hit) {
@@ -68,8 +141,9 @@ export function useLabelLens() {
 
       setPhase("analyzing");
       const res = await analyzeLabel(img.blob, rules, question, ctrl.signal);
-      const view: ScanView = { ...res, source: "NETWORK", clientHash: img.dHash, thumbnail: img.thumbnail, savedAt: Date.now() };
+      const view = mergeClientRules({ ...res, source: "NETWORK", clientHash: img.dHash, thumbnail: img.thumbnail, savedAt: Date.now() }, rules);
       setScan(view);
+      setCandidates(null);
       if (res.state === "PENDING_VERIFICATION") {
         pendingMeta.current = { clientHash: img.dHash, thumbnail: img.thumbnail };
         setPhase("pending");
@@ -82,7 +156,7 @@ export function useLabelLens() {
       setError(e instanceof ApiError ? e : new ApiError("CLIENT", (e as Error).message || "Could not read that image", 0));
       setPhase("error");
     }
-  }, [rules, remember]);
+  }, [rules, remember, scanBarcode]);
 
   const confirm = useCallback(async (nutrition: NutritionFacts) => {
     if (!scan) return;
@@ -90,7 +164,7 @@ export function useLabelLens() {
     try {
       const res = await confirmScan(scan.scanId, nutrition);
       const meta = pendingMeta.current;
-      const view: ScanView = { ...res, source: "NETWORK", clientHash: meta?.clientHash ?? scan.clientHash, thumbnail: meta?.thumbnail, savedAt: Date.now() };
+      const view = mergeClientRules({ ...res, source: "NETWORK", clientHash: meta?.clientHash ?? scan.clientHash, thumbnail: meta?.thumbnail, savedAt: Date.now() }, rules);
       setScan(view);
       setPhase("done");
       await remember(view, rules.ruleVersion);
@@ -98,22 +172,42 @@ export function useLabelLens() {
       setError(e instanceof ApiError ? e : new ApiError("CLIENT", (e as Error).message, 0));
       setPhase("error");
     }
-  }, [scan, rules.ruleVersion, remember]);
+  }, [scan, rules, remember]);
+
+  const submitManual = useCallback((entry: ManualEntry) => {
+    begin();
+    setUpload(null);
+    void show({ kind: "manual", entry });
+  }, [show]);
 
   const runDemo = useCallback(() => {
-    setError(null);
+    begin();
     setUpload(null);
     setPhase("analyzing");
-    window.setTimeout(() => {
-      setScan({ ...demoScan(rules), source: "DEMO", clientHash: "demo", savedAt: Date.now() });
-      setPhase("done");
-    }, 1400);
-  }, [rules]);
+    window.setTimeout(() => void show({ kind: "demo" }), 1100);
+  }, [show]);
 
   const openRecent = useCallback((view: ScanView) => {
-    setScan({ ...view, source: "L1" });
     setError(null);
-    setPhase("done");
+    if (view.subject) void show(view.subject);
+    else {
+      setScan({ ...view, source: "L1" });
+      setCandidates(null);
+      setPhase("done");
+    }
+  }, [show]);
+
+  const openProduct = useCallback((product: OffProduct) => {
+    void show({ kind: "off", product, fetchMs: 0 });
+    document.getElementById("verdict")?.scrollIntoView({ behavior: "smooth" });
+  }, [show]);
+
+  const toggleCompare = useCallback((s: Subject) => {
+    setCompare((list) => {
+      const key = subjectKey(s);
+      if (list.some((x) => subjectKey(x) === key)) return list.filter((x) => subjectKey(x) !== key);
+      return [...list, s].slice(-MAX_COMPARE);
+    });
   }, []);
 
   const reset = useCallback(() => {
@@ -122,7 +216,32 @@ export function useLabelLens() {
     setScan(null);
     setError(null);
     setUpload(null);
+    setCandidates(null);
   }, []);
 
-  return { rules, setRules, phase, scan, error, recent, upload, scanFile, confirm, runDemo, openRecent, reset, apiConfigured };
+  const productSubject = scan?.subject?.kind === "off" ? scan.subject : null;
+  const alternatives: { loading: boolean; failed: boolean; items: Alternative[]; retry: () => void } | null =
+    productSubject && candidates?.for === productSubject.product.code && scan?.status
+      ? {
+          loading: candidates.loading,
+          failed: !!candidates.failed,
+          items: rankAlternatives(candidates.items, productSubject.product, rules, scan.status),
+          retry: () => loadCandidates(productSubject.product),
+        }
+      : null;
+
+  return {
+    rules, setRules, phase, scan, error, recent, upload, alternatives, compare,
+    scanFile, scanBarcode, submitManual, confirm, runDemo, openRecent, openProduct, toggleCompare, reset, apiConfigured,
+  };
+}
+
+/** Allergens and ultra-processing are evaluated on the device, also for AI-read labels. */
+function mergeClientRules(view: ScanView, rules: RuleProfile): ScanView {
+  if (view.subject || !view.status) return view;
+  const base = view.triggeredRules.filter((r) => !r.ruleId.startsWith("ALLERGEN"));
+  const extra = allergenHits(rules, view.ingredients);
+  const triggeredRules = [...base, ...extra];
+  const status = extra.reduce((s, r) => worst(s, r.severity), base.reduce((s, r) => worst(s, r.severity), "PASS" as NonNullable<ScanView["status"]>));
+  return { ...view, triggeredRules, status };
 }

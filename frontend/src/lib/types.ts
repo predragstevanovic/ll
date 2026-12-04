@@ -1,3 +1,5 @@
+import type { Subject } from "./subject";
+
 // Mirrors com.labellens.api.ScanResponse on the Spring Boot backend.
 
 export type Status = "PASS" | "WARN" | "FAIL";
@@ -75,14 +77,31 @@ export interface ScanResponse {
   additives: AdditiveInfo[];
   explanation: string | null;
   trace: Trace;
+  /** Present when the product came from Open Food Facts (barcode path). */
+  product?: ProductMeta;
+}
+
+export interface ProductMeta {
+  barcode: string;
+  brand: string | null;
+  imageUrl: string | null;
+  nutriscore: "a" | "b" | "c" | "d" | "e" | null;
+  nova: 1 | 2 | 3 | 4 | null;
+  servingSize: string | null;
+  servingG: number | null;
+  allergens: string[];
+  traces: string[];
+  offUrl: string;
 }
 
 /** What the UI renders: the server response plus where it came from. */
 export interface ScanView extends ScanResponse {
-  source: "NETWORK" | "L1" | "DEMO";
+  source: "NETWORK" | "L1" | "DEMO" | "OFF" | "MANUAL";
   clientHash: string;
   thumbnail?: string;
   savedAt: number;
+  /** What produced the verdict, so it can be re-evaluated when rules change. */
+  subject?: Subject;
 }
 
 export interface RuleProfile {
@@ -92,6 +111,9 @@ export interface RuleProfile {
   maxSatFatPer100g: number;
   excludedIngredients: string[];
   dietaryTags: string[];
+  /** EU-14 allergen ids (Open Food Facts naming). Evaluated on the device. */
+  allergens: string[];
+  avoidUltraProcessed: boolean;
 }
 
 export interface TelemetrySummary {

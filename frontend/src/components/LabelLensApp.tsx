@@ -1,41 +1,96 @@
 "use client";
 
-import { RotateCcw } from "lucide-react";
+import { useEffect, useState } from "react";
+import { PenLine, RotateCcw, ScanBarcode } from "lucide-react";
 import { useLabelLens } from "@/hooks/useLabelLens";
+import { hasKey, useT } from "@/lib/i18n";
+import { subjectKey } from "@/lib/subject";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { BarcodeScanner } from "./scanner/BarcodeScanner";
 import { CaptureZone } from "./scanner/CaptureZone";
 import { HitlVerificationModal } from "./scanner/HitlVerificationModal";
+import { ManualEntryModal } from "./scanner/ManualEntryModal";
 import { RecentScans } from "./scanner/RecentScans";
 import { RulesPanel } from "./scanner/RulesPanel";
 import { SectionHeader } from "./sections/SectionHeader";
 import { PipelineVisualizer } from "./telemetry/PipelineVisualizer";
 import { TelemetryPanel } from "./telemetry/TelemetryPanel";
+import { Alternatives } from "./verdict/Alternatives";
+import { CompareTable } from "./verdict/CompareTable";
 import { VerdictPanel } from "./verdict/VerdictPanel";
 
-export function LabelLensApp() {
+const NEEDS_MANUAL = new Set(["PRODUCT_NOT_FOUND", "NO_BARCODE_FOUND", "AI_UNAVAILABLE"]);
+
+export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
   const ll = useLabelLens();
+  const { t } = useT();
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
   const pending = ll.phase === "pending" || (ll.phase === "confirming" && ll.scan?.state === "PENDING_VERIFICATION");
+  const { scanBarcode } = ll;
+
+  // Hero "Scan now" asks for the camera; a shared link (?barcode=…) opens that product.
+  useEffect(() => {
+    const open = () => setScannerOpen(true);
+    window.addEventListener("ll:scan", open);
+    const code = new URLSearchParams(location.search).get("barcode");
+    let timer = 0;
+    if (code) timer = window.setTimeout(() => {
+      void scanBarcode(code);
+      document.getElementById("verdict")?.scrollIntoView({ behavior: "smooth" });
+    }, 400);
+    return () => {
+      window.removeEventListener("ll:scan", open);
+      window.clearTimeout(timer);
+    };
+  }, [scanBarcode]);
+
+  const onCode = (code: string) => {
+    setScannerOpen(false);
+    void ll.scanBarcode(code).then(() => document.getElementById("verdict")?.scrollIntoView({ behavior: "smooth" }));
+  };
+
+  const errKey = ll.error ? `err.${ll.error.code}` : "";
+  const errText = ll.error ? (hasKey(errKey) ? t(errKey, { code: ll.error.message.match(/\d{8,14}/)?.[0] ?? "" }) : ll.error.message) : "";
+  const subject = ll.scan?.subject;
+  const inCompare = !!subject && ll.compare.some((s) => subjectKey(s) === subjectKey(subject));
 
   return (
     <>
       <section id="scanner" className="mx-auto max-w-7xl px-5 py-28 md:px-8 md:py-36">
-        <SectionHeader index="01" label="Live scanner" title="Scan. Your rules decide.">
-          The photo is compressed and fingerprinted on your device first. If you have scanned it before with the same rules,
-          the result opens instantly without a request.
-        </SectionHeader>
+        <SectionHeader index="01" label={t("s1.label")} title={t("s1.title")}>{t("s1.body")}</SectionHeader>
         <div data-reveal className="grid gap-5 lg:grid-cols-[1.45fr_1fr]">
           <ErrorBoundary label="Scanner">
             <div className="flex flex-col gap-4">
-              <CaptureZone phase={ll.phase} upload={ll.upload} onFile={ll.scanFile} onDemo={ll.runDemo} apiConfigured={ll.apiConfigured} />
+              <CaptureZone
+                phase={ll.phase}
+                upload={ll.upload}
+                apiConfigured={ll.apiConfigured}
+                onFile={ll.scanFile}
+                onBarcode={(c) => onCode(c)}
+                onScanCamera={() => setScannerOpen(true)}
+                onManual={() => setManualOpen(true)}
+                onDemo={ll.runDemo}
+              />
               {ll.error && (
-                <div role="alert" className="flex items-start justify-between gap-4 rounded-2xl border border-fail/40 bg-fail/5 px-5 py-3">
-                  <div>
-                    <div className="font-mono text-[11px] tracking-[0.12em] text-fail">{ll.error.code}</div>
-                    <p className="mt-1 text-[14px] text-ink">{ll.error.message}</p>
+                <div role="alert" className="rounded-2xl border border-fail/40 bg-fail/5 px-5 py-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <div className="font-mono text-[11px] tracking-[0.12em] text-fail">{ll.error.code}</div>
+                      <p className="mt-1 text-[14px] leading-relaxed text-ink">{errText}</p>
+                    </div>
+                    <button onClick={ll.reset} className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] text-ink-dim hover:text-ink">
+                      <RotateCcw className="size-3.5" /> {t("err.reset")}
+                    </button>
                   </div>
-                  <button onClick={ll.reset} className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] text-ink-dim hover:text-ink">
-                    <RotateCcw className="size-3.5" /> RESET
-                  </button>
+                  {NEEDS_MANUAL.has(ll.error.code) && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button onClick={() => setManualOpen(true)} className="btn-ghost h-10 px-4 text-[14px]"><PenLine className="size-4" /> {t("err.manual")}</button>
+                      {ll.error.code !== "PRODUCT_NOT_FOUND" && (
+                        <button onClick={() => setScannerOpen(true)} className="btn-ghost h-10 px-4 text-[14px]"><ScanBarcode className="size-4" /> {t("err.camera")}</button>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -47,38 +102,45 @@ export function LabelLensApp() {
         </div>
       </section>
 
-      <section id="verdict" className="mx-auto max-w-7xl px-5 py-28 md:px-8 md:py-36">
-        <SectionHeader index="02" label="Deterministic verdict" title="Hard rules first. Then the why.">
-          Each rule that fired shows the measured value and your limit. The explanation only uses additive sources it can cite.
-        </SectionHeader>
+      <section id="verdict" className="mx-auto max-w-7xl scroll-mt-20 px-5 py-28 md:px-8 md:py-36">
+        <SectionHeader index="02" label={t("s2.label")} title={t("s2.title")}>{t("s2.body")}</SectionHeader>
         <ErrorBoundary label="Verdict">
           {ll.scan?.state === "COMPLETE" ? (
-            <VerdictPanel scan={ll.scan} />
+            <>
+              <VerdictPanel scan={ll.scan} inCompare={inCompare} onCompare={subject && subject.kind !== "demo" ? () => ll.toggleCompare(subject) : undefined} />
+              {ll.alternatives && <Alternatives data={ll.alternatives} onOpen={ll.openProduct} />}
+            </>
           ) : (
             <div className="flex min-h-56 items-center justify-center rounded-[1.25rem] border border-dashed border-line-strong bg-panel/40 p-10 text-center">
               <p className="max-w-sm font-mono text-[12px] leading-relaxed tracking-[0.08em] text-ink-faint">
-                {pending ? "AWAITING HUMAN VERIFICATION · CONFIRM THE HIGHLIGHTED VALUES" : "NO VERDICT YET · SCAN A LABEL OR TRY THE DEMO"}
+                {pending ? t("s2.pending") : t("s2.empty")}
               </p>
             </div>
           )}
+          <CompareTable subjects={ll.compare} rules={ll.rules} onRemove={ll.toggleCompare} />
         </ErrorBoundary>
       </section>
 
+      {howItWorks}
+
       <section id="telemetry" className="mx-auto max-w-7xl px-5 py-28 md:px-8 md:py-36">
-        <SectionHeader index="03" label="Architecture & telemetry" title="See exactly what each scan cost.">
-          Each stage, cache decision, model route, token count and dollar estimate is recorded with its rule and prompt
-          version, so you can trace every verdict back to how it was made.
-        </SectionHeader>
+        <SectionHeader index="04" label={t("s3.label")} title={t("s3.title")}>{t("s3.body")}</SectionHeader>
         <div data-reveal className="grid gap-5 lg:grid-cols-[1fr_1.6fr]">
           <ErrorBoundary label="Pipeline">
             <div className="spot p-6">
-              <div className="mb-6 font-mono text-[11px] tracking-[0.12em] text-ink-faint">PIPELINE · LIVE</div>
+              <div className="mb-6 font-mono text-[11px] tracking-[0.12em] text-ink-faint">{t("tl.pipeline")}</div>
               <PipelineVisualizer key={ll.phase} phase={ll.phase} scan={ll.scan} />
             </div>
           </ErrorBoundary>
           <ErrorBoundary label="Telemetry"><TelemetryPanel scan={ll.scan} /></ErrorBoundary>
         </div>
       </section>
+
+      <BarcodeScanner open={scannerOpen} onClose={() => setScannerOpen(false)} onCode={onCode} />
+      <ManualEntryModal open={manualOpen} onClose={() => setManualOpen(false)} onSubmit={(e) => {
+        ll.submitManual(e);
+        window.setTimeout(() => document.getElementById("verdict")?.scrollIntoView({ behavior: "smooth" }), 150);
+      }} />
 
       {ll.scan && (
         <HitlVerificationModal

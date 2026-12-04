@@ -1,19 +1,21 @@
 "use client";
 
 import { useState } from "react";
+import { useT, type Key } from "@/lib/i18n";
 import clsx from "clsx";
 import { Plus, X } from "lucide-react";
-import { DIETARY_TAGS } from "@/lib/rules";
+import { ALLERGENS, DIETARY_TAGS, PRESETS } from "@/lib/rules";
 import type { RuleProfile } from "@/lib/types";
 
 const LIMITS = [
-  { key: "maxSugarPer100g", label: "Sugar", max: 50, step: 0.5 },
-  { key: "maxSaltPer100g", label: "Salt", max: 5, step: 0.1 },
-  { key: "maxSatFatPer100g", label: "Saturated fat", max: 30, step: 0.5 },
+  { key: "maxSugarPer100g", label: "nut.MAX_SUGAR", max: 50, step: 0.5 },
+  { key: "maxSaltPer100g", label: "nut.MAX_SALT", max: 5, step: 0.1 },
+  { key: "maxSatFatPer100g", label: "nut.MAX_SAT_FAT", max: 30, step: 0.5 },
 ] as const;
 
 export function RulesPanel({ rules, onChange }: { rules: RuleProfile; onChange: (r: RuleProfile) => void }) {
   const [draft, setDraft] = useState("");
+  const { t } = useT();
 
   const addExclusion = () => {
     const v = draft.trim().toLowerCase();
@@ -24,17 +26,40 @@ export function RulesPanel({ rules, onChange }: { rules: RuleProfile; onChange: 
   return (
     <div className="spot overflow-hidden">
       <div className="flex items-center justify-between border-b border-line px-5 py-3">
-        <span className="font-mono text-[11px] tracking-[0.14em] text-ink-dim">RULE PROFILE</span>
-        <span className="font-mono text-[11px] text-ink-faint num" title="Changing any rule creates a new version; cached verdicts for old versions are bypassed.">
+        <span className="font-mono text-[11px] tracking-[0.14em] text-ink-dim">{t("rp.title")}</span>
+        <span className="font-mono text-[11px] text-ink-faint num" title={t("rp.version")}>
           rv:{rules.ruleVersion.toString(16).slice(0, 6)}
         </span>
       </div>
 
       <div className="space-y-5 p-5">
+        <div>
+          <span className="mb-2 block text-[14px] text-ink">{t("rp.quick")}</span>
+          <div className="flex flex-wrap gap-2">
+            {PRESETS.map((p) => {
+              const on = Object.entries(p.patch).every(([k, v]) => rules[k as keyof RuleProfile] === v);
+              return (
+                <button
+                  key={p.id}
+                  title={t(`preset.${p.id}.hint` as Key)}
+                  aria-pressed={on}
+                  onClick={() => onChange({ ...rules, avoidUltraProcessed: false, ...p.patch })}
+                  className={clsx(
+                    "h-8 rounded-full border px-3.5 text-[13px] transition duration-300",
+                    on ? "border-ink bg-ink text-canvas" : "border-line text-ink-dim hover:border-line-strong hover:text-ink",
+                  )}
+                >
+                  {t(`preset.${p.id}` as Key)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {LIMITS.map(({ key, label, max, step }) => (
           <label key={key} className="block">
             <div className="mb-2 flex items-baseline justify-between">
-              <span className="text-[14px] text-ink">{label}</span>
+              <span className="text-[14px] text-ink">{t(label)}</span>
               <span className="font-mono text-[13px] text-signal-ink num">≤ {rules[key].toFixed(1)} g/100g</span>
             </div>
             <input
@@ -50,7 +75,7 @@ export function RulesPanel({ rules, onChange }: { rules: RuleProfile; onChange: 
         ))}
 
         <div>
-          <span className="mb-2 block text-[14px] text-ink">Diet</span>
+          <span className="mb-2 block text-[14px] text-ink">{t("rp.diet")}</span>
           <div className="flex flex-wrap gap-2">
             {DIETARY_TAGS.map((tag) => {
               const on = rules.dietaryTags.includes(tag);
@@ -64,7 +89,7 @@ export function RulesPanel({ rules, onChange }: { rules: RuleProfile; onChange: 
                     on ? "border-signal bg-signal text-carbon" : "border-line text-ink-dim hover:border-line-strong hover:text-ink",
                   )}
                 >
-                  {tag.replace("_", " ")}
+                  {t(`diet.${tag}`)}
                 </button>
               );
             })}
@@ -72,13 +97,53 @@ export function RulesPanel({ rules, onChange }: { rules: RuleProfile; onChange: 
         </div>
 
         <div>
-          <span className="mb-2 block text-[14px] text-ink">Never allow</span>
+          <span className="mb-2 flex items-baseline justify-between text-[14px] text-ink">
+            {t("rp.allergies")}
+            <span className="font-mono text-[11px] text-ink-faint">{rules.allergens.length ? t("rp.selected", { n: rules.allergens.length }) : "EU 14"}</span>
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {ALLERGENS.map((a) => {
+              const on = rules.allergens.includes(a.id);
+              return (
+                <button
+                  key={a.id}
+                  aria-pressed={on}
+                  onClick={() => onChange({ ...rules, allergens: on ? rules.allergens.filter((x) => x !== a.id) : [...rules.allergens, a.id] })}
+                  className={clsx(
+                    "h-7 rounded-full border px-3 text-[12px] transition duration-300",
+                    on ? "border-fail bg-fail text-white" : "border-line text-ink-dim hover:border-line-strong hover:text-ink",
+                  )}
+                >
+                  {t(`allergen.${a.id}`)}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-[12px] text-ink-faint">{t("rp.allergyHint")}</p>
+        </div>
+
+        <label className="flex cursor-pointer items-center justify-between gap-4">
+          <span>
+            <span className="block text-[14px] text-ink">{t("rp.upf")}</span>
+            <span className="block text-[12px] text-ink-faint">{t("rp.upfHint")}</span>
+          </span>
+          <input
+            type="checkbox"
+            checked={rules.avoidUltraProcessed}
+            onChange={(e) => onChange({ ...rules, avoidUltraProcessed: e.target.checked })}
+            className="peer sr-only"
+          />
+          <span aria-hidden className="relative h-6 w-11 shrink-0 rounded-full border border-line-strong bg-panel-2 transition peer-checked:border-signal peer-checked:bg-signal peer-focus-visible:ring-2 peer-focus-visible:ring-signal after:absolute after:left-0.5 after:top-0.5 after:size-[18px] after:rounded-full after:bg-ink after:transition peer-checked:after:translate-x-5 peer-checked:after:bg-carbon" />
+        </label>
+
+        <div>
+          <span className="mb-2 block text-[14px] text-ink">{t("rp.never")}</span>
           <div className="flex flex-wrap gap-2">
             {rules.excludedIngredients.map((ing) => (
               <span key={ing} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-fail/40 bg-fail/10 pl-3 pr-1.5 text-[13px] text-ink">
                 {ing}
                 <button
-                  aria-label={`Remove ${ing}`}
+                  aria-label={t("rp.remove", { x: ing })}
                   onClick={() => onChange({ ...rules, excludedIngredients: rules.excludedIngredients.filter((x) => x !== ing) })}
                   className="p-0.5 text-ink-dim hover:text-ink"
                 >
@@ -93,10 +158,10 @@ export function RulesPanel({ rules, onChange }: { rules: RuleProfile; onChange: 
               <input
                 value={draft}
                 onChange={(e) => setDraft(e.target.value.slice(0, 60))}
-                placeholder="peanut, palm oil…"
+                placeholder={t("rp.neverPh")}
                 className="h-full w-32 bg-transparent px-2 text-[13px] text-ink placeholder:text-ink-faint focus:outline-none"
               />
-              <button type="submit" aria-label="Add exclusion" className="px-2 text-ink-dim hover:text-signal-ink">
+              <button type="submit" aria-label={t("rp.add")} className="px-2 text-ink-dim hover:text-signal-ink">
                 <Plus className="size-3.5" />
               </button>
             </form>

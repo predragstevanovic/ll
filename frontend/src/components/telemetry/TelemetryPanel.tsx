@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useT } from "@/lib/i18n";
 import clsx from "clsx";
 import { Activity, Database, Server } from "lucide-react";
 import { apiConfigured, fetchTelemetry } from "@/lib/api";
@@ -53,8 +54,9 @@ function Metric({ label, value, sub, accent }: { label: string; value: string; s
 }
 
 function Waterfall({ scan }: { scan: ScanView | null }) {
+  const { t: tr } = useT();
   if (!scan || scan.source === "L1") {
-    return <p className="text-[14px] text-ink-faint">{scan ? "Rendered from IndexedDB — no request was made." : "Run a scan to see where the time goes."}</p>;
+    return <p className="text-[14px] text-ink-faint">{scan ? tr("tl.fromDevice") : tr("tl.runScan")}</p>;
   }
   const t = scan.trace;
   const parts = [

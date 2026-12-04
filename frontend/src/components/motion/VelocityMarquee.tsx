@@ -11,19 +11,13 @@ import {
   useVelocity,
   wrap,
 } from "motion/react";
+import { useT } from "@/lib/i18n";
 
-const ITEMS = [
-  "DETERMINISTIC RULES FIRST",
-  "ZERO HALLUCINATED THRESHOLDS",
-  "L1/L2 CANONICAL CACHE",
-  "SPRING BOOT 4 RUNTIME",
-  "SUPABASE PGVECTOR",
-  "FINOPS OBSERVABILITY",
-  "HUMAN-IN-THE-LOOP GATE",
-];
+const ITEMS = ["mq.1", "mq.2", "mq.3", "mq.4", "mq.5", "mq.6", "mq.7", "mq.8"] as const;
 
 /** A band that drifts on its own and accelerates / reverses with scroll velocity. */
-function Band({ baseVelocity, accent }: { baseVelocity: number; accent?: boolean }) {
+function Band({ baseVelocity, accent, offset = 0 }: { baseVelocity: number; accent?: boolean; offset?: number }) {
+  const { t } = useT();
   const x = useMotionValue(0);
   const { scrollY } = useScroll();
   const velocity = useSpring(useVelocity(scrollY), { damping: 50, stiffness: 400 });
@@ -42,9 +36,9 @@ function Band({ baseVelocity, accent }: { baseVelocity: number; accent?: boolean
 
   const row = (
     <div className="flex shrink-0 items-center">
-      {ITEMS.map((item) => (
+      {[...ITEMS.slice(offset), ...ITEMS.slice(0, offset)].map((item) => (
         <span key={item} className="flex items-center whitespace-nowrap px-6 font-mono text-[12px] tracking-[0.2em]">
-          {item}
+          {t(item)}
           <span className={accent ? "ml-12 text-carbon" : "ml-12 text-signal-ink"}>✦</span>
         </span>
       ))}
@@ -65,7 +59,7 @@ export function VelocityMarquee() {
   return (
     <div aria-hidden className="relative z-10 -my-2 select-none">
       <div className="-rotate-[1.6deg]"><Band baseVelocity={-2.2} accent /></div>
-      <div className="rotate-[0.8deg]"><Band baseVelocity={1.8} /></div>
+      <div className="rotate-[0.8deg]"><Band baseVelocity={1.8} offset={4} /></div>
     </div>
   );
 }

@@ -8,7 +8,7 @@ type Stream = { offset: number; outOffset: number; phase: number; amp: number; f
 /**
  * The hero's living diagram of the product: raw label data streams in from the
  * left, converges through the lens (the LabelLens mark), and leaves as verdicts:
- * packets turn PASS / WARN / FAIL colored after the focal point. The cursor
+ * packets turn lime / white (brand colours) after the focal point. The cursor
  * bends the field like a lens.
  *
  * Perf: one 2D canvas, DPR capped at 1.5, paused off-screen and in hidden tabs,
@@ -42,11 +42,14 @@ export function LabelStreams({ className }: { className?: string }) {
       const cs = getComputedStyle(document.documentElement);
       fg = cs.getPropertyValue("--fg-rgb").replace(/\s+/g, "") || fg;
       acc = cs.getPropertyValue("--stream-accent").replace(/\s+/g, "") || acc;
-      verdictRgb = [rgb(cs.getPropertyValue("--pass")), rgb(cs.getPropertyValue("--warn")), rgb(cs.getPropertyValue("--fail"))];
       dark = document.documentElement.classList.contains("dark");
+      // Brand palette after the lens: lime + white (dark) / lime + ink (light, where white would vanish).
+      const lime = rgb(cs.getPropertyValue("--signal")) || "160,241,16";
+      const limeInk = rgb(cs.getPropertyValue("--signal-ink")) || lime;
+      verdictRgb = dark ? [lime, "255,255,255", lime] : [limeInk, "15,17,19", lime];
     };
 
-    const focus = () => ({ x: w < 768 ? w * 0.5 : w * 0.72, y: w < 768 ? h * 0.3 : h * 0.46 });
+    const focus = () => ({ x: w < 768 ? w * 0.5 : w * 0.72, y: w < 768 ? h * 0.19 : h * 0.46 });
 
     const pickVerdict = (): 0 | 1 | 2 => {
       const r = Math.random();

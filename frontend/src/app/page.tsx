@@ -12,8 +12,7 @@ export default function Home() {
       <main>
         <Hero />
         <VelocityMarquee />
-        <LabelLensApp />
-        <HarnessPhases />
+        <LabelLensApp howItWorks={<HarnessPhases />} />
       </main>
       <SiteFooter />
     </>

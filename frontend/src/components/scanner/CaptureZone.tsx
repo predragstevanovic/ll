@@ -1,24 +1,30 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useT } from "@/lib/i18n";
 import clsx from "clsx";
-import { Camera, ImageUp, Loader2, Sparkles } from "lucide-react";
+import { ArrowRight, ImageUp, Loader2, PenLine, ScanBarcode, Sparkles } from "lucide-react";
 import type { Phase, UploadStats } from "@/hooks/useLabelLens";
 
-const BUSY: Phase[] = ["preparing", "analyzing", "confirming"];
+const BUSY: Phase[] = ["preparing", "lookup", "analyzing", "confirming"];
+const BUSY_LABEL = { preparing: "cap.busy.preparing", lookup: "cap.busy.lookup", analyzing: "cap.busy.analyzing", confirming: "cap.busy.confirming" } as const;
 
-export function CaptureZone({ phase, upload, onFile, onDemo, apiConfigured }: {
+export function CaptureZone({ phase, upload, apiConfigured, onFile, onBarcode, onScanCamera, onManual, onDemo }: {
   phase: Phase;
   upload: UploadStats | null;
-  onFile: (file: File, question: string) => void;
-  onDemo: () => void;
   apiConfigured: boolean;
+  onFile: (file: File, question: string) => void;
+  onBarcode: (code: string) => void;
+  onScanCamera: () => void;
+  onManual: () => void;
+  onDemo: () => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
-  const cameraRef = useRef<HTMLInputElement>(null);
   const [question, setQuestion] = useState("");
+  const [code, setCode] = useState("");
   const [dragging, setDragging] = useState(false);
   const busy = BUSY.includes(phase);
+  const { t } = useT();
 
   const take = (files: FileList | null) => {
     const f = files?.[0];
@@ -32,16 +38,15 @@ export function CaptureZone({ phase, upload, onFile, onDemo, apiConfigured }: {
         onDragLeave={() => setDragging(false)}
         onDrop={(e) => { e.preventDefault(); setDragging(false); take(e.dataTransfer.files); }}
         className={clsx(
-          "spot relative flex aspect-[4/3] flex-col items-center justify-center overflow-hidden transition-colors md:aspect-[16/11]",
+          "spot relative flex min-h-[420px] flex-col items-center justify-center overflow-hidden md:aspect-[16/11]",
           dragging && "!border-signal bg-signal/5",
         )}
       >
-        {/* viewfinder corners */}
         <Corners active={busy || dragging} />
 
         {upload?.preview ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={upload.preview} alt="Uploaded label" className="absolute inset-0 h-full w-full object-contain p-10 opacity-50" />
+          <img src={upload.preview} alt="Uploaded label" className="absolute inset-0 h-full w-full object-contain p-10 opacity-40" />
         ) : null}
 
         {busy && (
@@ -51,75 +56,88 @@ export function CaptureZone({ phase, upload, onFile, onDemo, apiConfigured }: {
           </div>
         )}
 
-        <div className="relative z-10 flex flex-col items-center gap-5 px-6 text-center">
+        <div className="relative z-10 flex w-full max-w-md flex-col items-center gap-5 px-6 py-10 text-center">
           {busy ? (
             <>
               <Loader2 className="size-7 animate-spin text-signal-ink" />
               <p className="font-mono text-[12px] tracking-[0.14em] text-ink">
-                {phase === "preparing" ? "COMPRESSING · HASHING" : phase === "confirming" ? "LOCKING VERDICT" : "RUNNING HARNESS"}
-                <span className="animate-blink">_</span>
+                {t(BUSY_LABEL[phase as keyof typeof BUSY_LABEL])}<span className="animate-blink">_</span>
               </p>
             </>
           ) : (
             <>
-              <p className="font-display text-xl font-medium tracking-[-0.02em] text-ink md:text-2xl">
-                Point at the back of the pack.
+              <p className="font-display text-2xl font-bold tracking-[-0.03em] text-ink md:text-[28px]">
+                {t("cap.title")}
               </p>
-              <p className="max-w-sm text-[14px] text-ink-dim">
-                Nutrition table and ingredient list in frame. Drop a photo here, or use your camera.
+              <p className="max-w-sm text-[14px] leading-relaxed text-ink-dim">
+                {t("cap.body")}
               </p>
-              <div className="flex flex-wrap justify-center gap-3">
-                <button
-                  onClick={() => cameraRef.current?.click()}
-                  disabled={!apiConfigured}
-                  className="btn-signal md:hidden"
-                >
-                  <Camera className="size-4" /> Take photo
+
+              <button onClick={onScanCamera} className="btn-signal w-full max-w-xs justify-center">
+                <ScanBarcode className="size-5" /> {t("cap.camera")}
+              </button>
+
+              <form
+                onSubmit={(e) => { e.preventDefault(); if (code.trim()) onBarcode(code); }}
+                className="flex w-full max-w-xs items-center rounded-full border border-line bg-canvas pl-4 transition focus-within:border-signal"
+              >
+                <input
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/[^\d]/g, "").slice(0, 14))}
+                  inputMode="numeric"
+                  placeholder={t("cap.typePh")}
+                  aria-label={t("cap.typeAria")}
+                  className="h-11 min-w-0 flex-1 bg-transparent font-mono text-[14px] text-ink placeholder:font-sans placeholder:text-ink-faint focus:outline-none"
+                />
+                <button type="submit" aria-label={t("cap.lookup")} disabled={code.length < 8} className="m-1 flex size-9 items-center justify-center rounded-full bg-ink text-canvas transition disabled:opacity-30">
+                  <ArrowRight className="size-4" />
                 </button>
-                <button
-                  onClick={() => fileRef.current?.click()}
-                  disabled={!apiConfigured}
-                  className="btn-ghost"
-                >
-                  <ImageUp className="size-4" /> Upload label
+              </form>
+
+              <div className="flex w-full max-w-xs items-center gap-3 font-mono text-[10px] tracking-[0.14em] text-ink-faint">
+                <span className="h-px flex-1 bg-line" /> {t("cap.noBarcode")} <span className="h-px flex-1 bg-line" />
+              </div>
+
+              <div className="flex flex-wrap justify-center gap-2">
+                <button onClick={() => fileRef.current?.click()} className="btn-ghost h-10 px-4 text-[14px]">
+                  <ImageUp className="size-4" /> {t("cap.upload")}
                 </button>
-                <button
-                  onClick={onDemo}
-                  className="inline-flex h-12 items-center gap-2 rounded-full px-4 font-mono text-[12px] tracking-[0.1em] text-ink-dim transition hover:bg-signal/15 hover:text-ink"
-                >
-                  <Sparkles className="size-4" /> TRY DEMO LABEL
+                <button onClick={onManual} className="btn-ghost h-10 px-4 text-[14px]">
+                  <PenLine className="size-4" /> {t("cap.manual")}
+                </button>
+                <button onClick={onDemo} className="inline-flex h-10 items-center gap-2 rounded-full px-3 font-mono text-[11px] tracking-[0.1em] text-ink-dim transition hover:bg-signal/15 hover:text-ink">
+                  <Sparkles className="size-4" /> {t("cap.demo")}
                 </button>
               </div>
-              {!apiConfigured && (
-                <p className="font-mono text-[11px] tracking-[0.1em] text-warn">
-                  BACKEND NOT CONNECTED · DEMO MODE ONLY
-                </p>
-              )}
+              <p className="font-mono text-[10px] leading-relaxed tracking-[0.08em] text-ink-faint">
+                {apiConfigured ? t("cap.hintAi") : t("cap.hintFree")}
+              </p>
             </>
           )}
         </div>
 
-        {upload && (
+        {upload && !busy && (
           <div className="absolute bottom-3 left-4 right-4 z-10 flex justify-between font-mono text-[11px] text-ink-faint num">
             <span>{kb(upload.bytesBefore)} → {kb(upload.bytesAfter)} JPEG</span>
-            <span>EXIF STRIPPED</span>
+            <span>{t("cap.exif")}</span>
           </div>
         )}
 
-        <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { take(e.target.files); e.target.value = ""; }} />
-        <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { take(e.target.files); e.target.value = ""; }} />
+        <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { take(e.target.files); e.target.value = ""; }} />
       </div>
 
-      <label className="group flex items-center gap-3 rounded-full border border-line bg-panel px-5 transition focus-within:border-signal focus-within:shadow-[0_0_0_4px_rgb(160_241_16/0.15)]">
-        <span className="font-mono text-[11px] tracking-[0.12em] text-ink-faint">ASK</span>
-        <input
-          value={question}
-          onChange={(e) => setQuestion(e.target.value.slice(0, 280))}
-          placeholder="Optional — e.g. Is this OK for a 6-year-old?"
-          className="h-12 flex-1 bg-transparent text-[15px] text-ink placeholder:text-ink-faint focus:outline-none"
-        />
-        <span className="font-mono text-[11px] text-ink-faint num">{question.length}/280</span>
-      </label>
+      {apiConfigured && (
+        <label className="group flex items-center gap-3 rounded-full border border-line bg-panel px-5 transition focus-within:border-signal focus-within:shadow-[0_0_0_4px_rgb(160_241_16/0.15)]">
+          <span className="font-mono text-[11px] tracking-[0.12em] text-ink-faint">{t("cap.ask")}</span>
+          <input
+            value={question}
+            onChange={(e) => setQuestion(e.target.value.slice(0, 280))}
+            placeholder={t("cap.askPh")}
+            className="h-12 flex-1 bg-transparent text-[15px] text-ink placeholder:text-ink-faint focus:outline-none"
+          />
+          <span className="font-mono text-[11px] text-ink-faint num">{question.length}/280</span>
+        </label>
+      )}
     </div>
   );
 }

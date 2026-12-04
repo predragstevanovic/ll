@@ -4,14 +4,16 @@ import { useState } from "react";
 import clsx from "clsx";
 import { motion, useMotionValueEvent, useScroll } from "motion/react";
 import { Wordmark } from "@/components/brand/LogoMark";
+import { LangToggle } from "@/components/fx/LangToggle";
 import { ThemeToggle } from "@/components/fx/ThemeToggle";
+import { useT } from "@/lib/i18n";
 import { apiConfigured } from "@/lib/api";
 
 const NAV = [
-  ["01", "Scanner", "#scanner"],
-  ["02", "Verdict", "#verdict"],
-  ["03", "Telemetry", "#telemetry"],
-  ["04", "Harness", "#harness"],
+  ["01", "nav.scanner", "#scanner"],
+  ["02", "nav.verdict", "#verdict"],
+  ["03", "nav.how", "#how"],
+  ["04", "nav.hood", "#telemetry"],
 ] as const;
 
 /** Glass header that hides while scrolling down and returns on scroll up. */
@@ -19,6 +21,7 @@ export function SiteHeader() {
   const { scrollY } = useScroll();
   const [hidden, setHidden] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const { t } = useT();
 
   useMotionValueEvent(scrollY, "change", (y) => {
     const prev = scrollY.getPrevious() ?? 0;
@@ -42,16 +45,17 @@ export function SiteHeader() {
         <nav className="hidden items-center gap-1 md:flex">
           {NAV.map(([n, label, href]) => (
             <a key={href} href={href} className="group relative rounded-full px-4 py-2 font-mono text-[12px] tracking-[0.06em] text-ink-dim transition hover:text-ink">
-              <span className="text-signal-ink">{n}</span> {label}
+              <span className="text-signal-ink">{n}</span> {t(label)}
               <span className="absolute inset-x-4 bottom-1 h-px origin-left scale-x-0 bg-signal transition-transform duration-500 group-hover:scale-x-100" />
             </a>
           ))}
         </nav>
-        <div className="flex items-center gap-3">
-          <span className="hidden items-center gap-2 font-mono text-[11px] tracking-[0.1em] text-ink-dim sm:flex">
-            <span className={apiConfigured ? "size-1.5 rounded-full bg-pass pulse-dot" : "size-1.5 rounded-full bg-warn"} />
-            {apiConfigured ? "LIVE" : "DEMO"}
+        <div className="flex items-center gap-2 md:gap-3">
+          <span className="hidden items-center gap-2 font-mono text-[11px] tracking-[0.1em] text-ink-dim lg:flex">
+            <span className="size-1.5 rounded-full bg-pass pulse-dot" />
+            {apiConfigured ? t("nav.live") : t("nav.free")}
           </span>
+          <LangToggle />
           <ThemeToggle />
         </div>
       </div>

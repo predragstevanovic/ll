@@ -1,21 +1,23 @@
 "use client";
 
 import { History } from "lucide-react";
+import { useT } from "@/lib/i18n";
 import type { ScanView } from "@/lib/types";
 import { StatusDot } from "@/components/verdict/StatusBadge";
 
 export function RecentScans({ scans, onOpen }: { scans: ScanView[]; onOpen: (s: ScanView) => void }) {
+  const { t, lang } = useT();
   return (
     <div className="spot overflow-hidden">
       <div className="flex items-center justify-between border-b border-line px-5 py-3">
         <span className="flex items-center gap-2 font-mono text-[11px] tracking-[0.14em] text-ink-dim">
-          <History className="size-3.5" /> RECENT · L1 OFFLINE
+          <History className="size-3.5" /> {t("rs.title")}
         </span>
         <span className="font-mono text-[11px] text-ink-faint num">{scans.length}/50</span>
       </div>
       {scans.length === 0 ? (
         <p className="px-5 py-6 text-[14px] text-ink-faint">
-          Scans are kept on this device. Re-opening one costs zero network requests.
+          {t("rs.empty")}
         </p>
       ) : (
         <ul className="max-h-64 divide-y divide-line overflow-y-auto">
@@ -29,9 +31,9 @@ export function RecentScans({ scans, onOpen }: { scans: ScanView[]; onOpen: (s: 
                   <span className="size-9 shrink-0 rounded-lg border border-line bg-panel-2" />
                 )}
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[14px] text-ink">{s.productName || "Unnamed product"}</span>
+                  <span className="block truncate text-[14px] text-ink">{s.productName || t("rs.unnamed")}</span>
                   <span className="block font-mono text-[11px] text-ink-faint num">
-                    {new Date(s.savedAt).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}
+                    {new Date(s.savedAt).toLocaleString(lang === "sr" ? "sr-Latn-RS" : undefined, { dateStyle: "short", timeStyle: "short" })}
                   </span>
                 </span>
                 {s.status && <StatusDot status={s.status} />}

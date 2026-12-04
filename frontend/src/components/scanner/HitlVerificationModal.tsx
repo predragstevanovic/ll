@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { useT } from "@/lib/i18n";
 import { AnimatePresence, motion } from "motion/react";
 import { ShieldAlert } from "lucide-react";
 import type { FieldConfidence, NutritionFacts } from "@/lib/types";
 
-const FIELDS: { key: keyof NutritionFacts; conf: keyof FieldConfidence; label: string }[] = [
-  { key: "sugarG", conf: "sugar", label: "Sugar" },
-  { key: "saltG", conf: "salt", label: "Salt" },
-  { key: "saturatedFatG", conf: "saturatedFat", label: "Saturated fat" },
+const FIELDS: { key: keyof NutritionFacts; conf: keyof FieldConfidence }[] = [
+  { key: "sugarG", conf: "sugar" },
+  { key: "saltG", conf: "salt" },
+  { key: "saturatedFatG", conf: "saturatedFat" },
 ];
 
 export const HITL_THRESHOLD = 0.82;
@@ -25,6 +26,7 @@ export function HitlVerificationModal({ open, nutrition, confidence, busy, onCon
     Object.fromEntries(FIELDS.map((f) => [f.key, nutrition[f.key] == null ? "" : String(nutrition[f.key])])),
   );
 
+  const { t } = useT();
   const submit = () => {
     const next = { ...nutrition };
     for (const f of FIELDS) {
@@ -56,13 +58,13 @@ export function HitlVerificationModal({ open, nutrition, confidence, busy, onCon
             transition={{ ease: [0.16, 1, 0.3, 1], duration: 0.5 }}
           >
             <div className="flex items-center gap-2 font-mono text-[11px] tracking-[0.14em] text-warn">
-              <ShieldAlert className="size-4" /> HITL VERIFICATION GATE
+              <ShieldAlert className="size-4" /> {t("hitl.eyebrow")}
             </div>
             <h3 id="hitl-title" className="mt-3 font-display text-2xl font-bold tracking-[-0.03em]">
-              Check these numbers
+              {t("hitl.title")}
             </h3>
             <p className="mt-2 text-[14px] text-ink-dim">
-              Some values were hard to read. The verdict stays unlocked until you confirm or correct them against the pack.
+              {t("hitl.body")}
             </p>
 
             <div className="mt-6 space-y-4">
@@ -72,7 +74,7 @@ export function HitlVerificationModal({ open, nutrition, confidence, busy, onCon
                 return (
                   <label key={f.key} className="block">
                     <div className="mb-1.5 flex items-center justify-between text-[13px]">
-                      <span className={low ? "text-warn" : "text-ink"}>{f.label} · per 100 g</span>
+                      <span className={low ? "text-warn" : "text-ink"}>{t(`nut.${f.key}`)} · {t("hitl.per100")}</span>
                       <span className="font-mono text-ink-faint num">CONF {c.toFixed(2)}</span>
                     </div>
                     <div className="mb-2 h-0.5 bg-line">
@@ -82,7 +84,7 @@ export function HitlVerificationModal({ open, nutrition, confidence, busy, onCon
                       inputMode="decimal"
                       value={values[f.key]}
                       onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
-                      placeholder="not on label"
+                      placeholder={t("hitl.notOnLabel")}
                       className="h-11 w-full rounded-xl border border-line bg-canvas px-3 font-mono text-[15px] text-ink num focus:border-signal focus:outline-none"
                     />
                   </label>
@@ -95,7 +97,7 @@ export function HitlVerificationModal({ open, nutrition, confidence, busy, onCon
               disabled={busy || invalid}
               className="btn-signal mt-6 w-full"
             >
-              {busy ? "Locking verdict…" : "Confirm & lock verdict"}
+              {busy ? t("hitl.locking") : t("hitl.confirm")}
             </button>
           </motion.div>
         </motion.div>

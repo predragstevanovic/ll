@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import { useTheme } from "next-themes";
 import { Moon, Sun } from "lucide-react";
 import clsx from "clsx";
+import { useT } from "@/lib/i18n";
 
 const subscribe = () => () => {};
 
@@ -14,6 +15,7 @@ const subscribe = () => () => {};
  */
 export function ThemeToggle({ className }: { className?: string }) {
   const { resolvedTheme, setTheme } = useTheme();
+  const { t } = useT();
   const mounted = useSyncExternalStore(subscribe, () => true, () => false);
   const dark = mounted && resolvedTheme === "dark";
 
@@ -51,7 +53,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       onClick={toggle}
       role="switch"
       aria-checked={dark}
-      aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
+      aria-label={dark ? t("theme.light") : t("theme.dark")}
       className={clsx(
         "relative flex h-9 w-16 shrink-0 items-center rounded-full border border-line bg-ink/[0.04] p-1 transition-colors hover:border-line-strong",
         className,

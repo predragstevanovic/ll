@@ -21,7 +21,9 @@ async function call<T>(path: string, init: RequestInit): Promise<T> {
 export function analyzeLabel(image: Blob, rules: RuleProfile, question: string, signal?: AbortSignal) {
   const form = new FormData();
   form.append("image", image, "label.jpg");
-  form.append("rules", new Blob([JSON.stringify(rules)], { type: "application/json" }));
+  const { allergens: _a, avoidUltraProcessed: _u, ...serverRules } = rules; // evaluated on the device
+  void _a; void _u;
+  form.append("rules", new Blob([JSON.stringify(serverRules)], { type: "application/json" }));
   if (question.trim()) form.append("question", question.trim());
   return call<ScanResponse>("/api/v1/scans/analyze", {
     method: "POST",
