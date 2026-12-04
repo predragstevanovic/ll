@@ -2,7 +2,22 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 
-export type Lang = "en" | "sr";
+import de from "./locales/de";
+import es from "./locales/es";
+import fr from "./locales/fr";
+import it from "./locales/it";
+
+export type Lang = "en" | "sr" | "es" | "de" | "it" | "fr";
+/** Order shown in the language picker. */
+export const LANGS: { code: Lang; label: string; locale: string }[] = [
+  { code: "sr", label: "Srpski", locale: "sr-Latn-RS" },
+  { code: "en", label: "English", locale: "en-GB" },
+  { code: "de", label: "Deutsch", locale: "de-DE" },
+  { code: "fr", label: "Français", locale: "fr-FR" },
+  { code: "it", label: "Italiano", locale: "it-IT" },
+  { code: "es", label: "Español", locale: "es-ES" },
+];
+export const localeOf = (lang: Lang) => LANGS.find((l) => l.code === lang)?.locale ?? "en-GB";
 const KEY = "ll-lang";
 
 const en = {
@@ -544,6 +559,20 @@ const en = {
   "arch.4.t": "Your rules decide",
   "arch.4.b": "The final recommendation is computed by a transparent rule engine from your limits, allergies and diet, so every reason can be checked.",
   "arch.4.m": "RULES · TRACEABLE · VERSIONED",
+  "rs.space": "List",
+  "rs.spaces": "Your lists",
+  "rs.mainSpace": "Main",
+  "rs.newSpace": "New list",
+  "rs.editSpace": "Edit list",
+  "rs.spacePh": "e.g. Home shopping",
+  "rs.spaceHint": "A list keeps its own scans. Switch between lists any time; new scans go to the list that is open.",
+  "rs.dupSpace": "A list with that name already exists.",
+  "rs.deleteSpaceQ": "Delete the list “{x}”? Its products move to Main.",
+  "rs.moveToSpace": "Move to list…",
+  "rs.def.breakfast": "Breakfast",
+  "rs.def.snacks": "Snacks",
+  "rs.def.drinks": "Drinks",
+  "rs.def.kids": "For the kids",
 };
 
 export type Key = keyof typeof en;
@@ -1067,9 +1096,23 @@ const sr: Record<Key, string> = {
   "arch.4.t": "Tvoja pravila odlučuju",
   "arch.4.b": "Konačnu preporuku računa transparentan sistem pravila iz tvojih granica, alergija i ishrane, pa se svaki razlog može proveriti.",
   "arch.4.m": "PRAVILA · PROVERLJIVO · VERZIONISANO",
+  "rs.space": "Sistem",
+  "rs.spaces": "Tvoji sistemi",
+  "rs.mainSpace": "Glavni",
+  "rs.newSpace": "Novi sistem",
+  "rs.editSpace": "Izmeni sistem",
+  "rs.spacePh": "npr. Kućna kupovina",
+  "rs.spaceHint": "Sistem ima svoja skeniranja. Prebacuj se između sistema kad god hoćeš; nova skeniranja idu u sistem koji je otvoren.",
+  "rs.dupSpace": "Sistem sa tim nazivom već postoji.",
+  "rs.deleteSpaceQ": "Obrisati sistem „{x}”? Njegovi proizvodi prelaze u Glavni.",
+  "rs.moveToSpace": "Premesti u sistem…",
+  "rs.def.breakfast": "Doručak",
+  "rs.def.snacks": "Grickalice",
+  "rs.def.drinks": "Pića",
+  "rs.def.kids": "Za decu",
 };
 
-const DICT: Record<Lang, Record<Key, string>> = { en, sr };
+const DICT: Record<Lang, Partial<Record<Key, string>>> = { en, sr, es, de, it, fr };
 
 const listeners = new Set<() => void>();
 const subscribe = (cb: () => void) => {
@@ -1079,8 +1122,11 @@ const subscribe = (cb: () => void) => {
 
 function current(): Lang {
   const v = localStorage.getItem(KEY);
-  if (v === "en" || v === "sr") return v;
-  return /^(sr|hr|bs|sh|cnr|me)\b/i.test(navigator.language) ? "sr" : "en";
+  if (v && v in DICT) return v as Lang;
+  const nav = navigator.language.toLowerCase();
+  if (/^(sr|hr|bs|sh|cnr|me)\b/.test(nav)) return "sr";
+  const two = nav.slice(0, 2);
+  return two in DICT ? (two as Lang) : "en";
 }
 
 export function setLang(lang: Lang) {

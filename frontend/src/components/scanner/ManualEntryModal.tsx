@@ -58,7 +58,7 @@ export function ManualEntryModal({ open, photo, onClose, onSubmit }: {
     try {
       const res = await readLabel(file, (p) => setOcr({ state: "reading", progress: p, preview }));
       const next: Record<string, string> = {};
-      for (const [k, v] of Object.entries(res.nutrition)) next[k] = String(v).replace(".", lang === "sr" ? "," : ".");
+      for (const [k, v] of Object.entries(res.nutrition)) next[k] = String(v).replace(".", lang === "en" ? "." : ",");
       setValues((old) => ({ ...old, ...next }));
       setFilled(new Set(Object.keys(next)));
       if (res.ingredients) setIngredients(res.ingredients);

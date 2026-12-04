@@ -8,8 +8,13 @@ import { useSyncExternalStore } from "react";
  * device, keyed by the product's clientHash so it survives rule changes.
  */
 export interface Collection { id: string; name: string; color: string }
-export interface ScanMeta { col?: string; fav?: boolean; name?: string; note?: string }
-interface State { collections: Collection[]; meta: Record<string, ScanMeta> }
+export interface ScanMeta { col?: string; fav?: boolean; name?: string; note?: string; space?: string }
+/** A separate list of scans ("Home shopping", "Work"…). The main one has id "main" and can't be deleted. */
+export interface Space { id: string; name: string; color: string }
+interface State { collections: Collection[]; meta: Record<string, ScanMeta>; spaces?: Space[]; active?: string }
+
+export const MAIN = "main";
+export const spaceOf = (m?: ScanMeta) => m?.space ?? MAIN;
 
 export const COLORS = ["#a0f110", "#22c55e", "#0ea5e9", "#8b5cf6", "#f59e0b", "#ef4444", "#ec4899", "#64748b"];
 
@@ -21,9 +26,16 @@ const DEFAULTS = (sr: boolean): Collection[] => [
   { id: "kids", name: sr ? "Za decu" : "For the kids", color: "#8b5cf6" },
 ];
 
+/** True while a starter category still has its original (sr/en) name, so the UI may show it in the current language. */
+export const isStarter = (c: Collection) => {
+  const sr = DEFAULTS(true).find((d) => d.id === c.id);
+  const en = DEFAULTS(false).find((d) => d.id === c.id);
+  return !!sr && (c.name === sr.name || c.name === en?.name);
+};
+
 const listeners = new Set<() => void>();
 let cache: State | null = null;
-const EMPTY: State = { collections: [], meta: {} };
+const EMPTY: State = { collections: [], meta: {}, spaces: [], active: MAIN };
 
 function read(): State {
   if (cache) return cache;
@@ -87,7 +99,38 @@ export const collections = {
     for (const h of hashes) delete meta[h];
     write({ ...s, meta });
   },
-  forgetAll() {
-    write({ ...read(), meta: {} });
+  forgetAll(space?: string) {
+    const s = read();
+    if (!space) { write({ ...s, meta: {} }); return; }
+    write({ ...s, meta: Object.fromEntries(Object.entries(s.meta).filter(([, m]) => spaceOf(m) !== space)) });
+  },
+  addSpace(name: string, color: string): Space | null {
+    const s = read();
+    const n = name.trim().slice(0, 40);
+    const spaces = s.spaces ?? [];
+    if (!n || spaces.some((x) => x.name.toLowerCase() === n.toLowerCase())) return null;
+    const sp = { id: uid(), name: n, color };
+    write({ ...s, spaces: [...spaces, sp], active: sp.id });
+    return sp;
+  },
+  updateSpace(id: string, patch: Partial<Omit<Space, "id">>) {
+    const s = read();
+    write({ ...s, spaces: (s.spaces ?? []).map((x) => (x.id === id ? { ...x, ...patch, name: (patch.name ?? x.name).trim().slice(0, 40) || x.name } : x)) });
+  },
+  /** Deletes a list; its products move to the main list. */
+  removeSpace(id: string) {
+    const s = read();
+    const meta = Object.fromEntries(Object.entries(s.meta).map(([k, m]) => [k, m.space === id ? { ...m, space: undefined } : m]));
+    write({ ...s, meta, spaces: (s.spaces ?? []).filter((x) => x.id !== id), active: s.active === id ? MAIN : s.active });
+  },
+  switchSpace(id: string) {
+    write({ ...read(), active: id });
+  },
+  /** Newly scanned products land in the list that is active right now. */
+  claim(hash: string) {
+    const s = read();
+    const active = s.active ?? MAIN;
+    if (active === MAIN || s.meta[hash]?.space) return;
+    write({ ...s, meta: { ...s.meta, [hash]: { ...s.meta[hash], space: active } } });
   },
 };

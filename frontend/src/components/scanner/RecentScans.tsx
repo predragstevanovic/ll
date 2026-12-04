@@ -4,11 +4,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  Camera, Check, CheckSquare, Clock, FilePlus2, FolderPlus, Hash, MoreHorizontal, Pencil, Plus, ScanBarcode, Search,
+  Camera, Check, CheckSquare, ChevronDown, Clock, Layers, FilePlus2, FolderPlus, Hash, MoreHorizontal, Pencil, Plus, ScanBarcode, Search,
   Square, Star, Trash2, X,
 } from "lucide-react";
-import { COLORS, collections, useCollections, type Collection, type ScanMeta } from "@/lib/collections";
-import { useT } from "@/lib/i18n";
+import { COLORS, MAIN, collections, isStarter, spaceOf, useCollections, type Collection, type ScanMeta, type Space } from "@/lib/collections";
+import { localeOf, useT, type Key } from "@/lib/i18n";
 import { itemKey, report, useReport } from "@/lib/report";
 import type { RuleProfile, ScanView, Status } from "@/lib/types";
 
@@ -39,7 +39,11 @@ interface Props {
  */
 export function RecentScans({ scans: raw, rules, onOpen, onRemove, onClear, onScan, onManual, onBarcode }: Props) {
   const { t, lang } = useT();
-  const { collections: cols, meta } = useCollections();
+  const { collections: rawCols, meta, spaces: userSpaces = [], active: activeRaw } = useCollections();
+  const cols = useMemo(() => rawCols.map((c) => (isStarter(c) ? { ...c, name: t(`rs.def.${c.id}` as Key) } : c)), [rawCols, t]);
+  const spaces: Space[] = useMemo(() => [{ id: MAIN, name: t("rs.mainSpace"), color: "#a0f110" }, ...userSpaces], [userSpaces, t]);
+  const active = spaces.some((x) => x.id === activeRaw) ? activeRaw! : MAIN;
+  const [spaceEditor, setSpaceEditor] = useState<Space | "new" | null>(null);
   const { items: reportItems } = useReport();
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -52,10 +56,16 @@ export function RecentScans({ scans: raw, rules, onOpen, onRemove, onClear, onSc
   const [toast, setToast] = useState("");
 
   // One card per product: the newest evaluation wins.
-  const scans = useMemo(() => {
+  const unique = useMemo(() => {
     const seen = new Set<string>();
     return raw.filter((s) => (seen.has(s.clientHash) ? false : (seen.add(s.clientHash), true)));
   }, [raw]);
+  const perSpace = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const s of unique) { const k = spaceOf(meta[s.clientHash]); m.set(k, (m.get(k) ?? 0) + 1); }
+    return m;
+  }, [unique, meta]);
+  const scans = useMemo(() => unique.filter((s) => spaceOf(meta[s.clientHash]) === active), [unique, meta, active]);
   const inReport = useMemo(() => new Set(reportItems.map((i) => i.key)), [reportItems]);
   const nameOf = (s: ScanView) => meta[s.clientHash]?.name || s.productName || t("rs.unnamed");
 
@@ -104,10 +114,11 @@ export function RecentScans({ scans: raw, rules, onOpen, onRemove, onClear, onSc
   };
   const clearAll = () => {
     if (!confirm(t("rs.clearQ"))) return;
-    collections.forgetAll();
-    onClear();
+    if (active === MAIN && userSpaces.length === 0) { collections.forgetAll(); onClear(); }
+    else { const hashes = scans.map((s) => s.clientHash); collections.forget(hashes); onRemove(hashes); }
     endSelect();
   };
+  const switchTo = (id: string) => { collections.switchSpace(id); setCol("all"); setFilter("all"); setQ(""); endSelect(); };
 
   return (
     <div className="relative">
@@ -118,9 +129,10 @@ export function RecentScans({ scans: raw, rules, onOpen, onRemove, onClear, onSc
           <h3 className="mt-2 font-display text-3xl font-bold tracking-[-0.035em] text-ink md:text-4xl">
             {t("rs.heading")} <span className="text-ink-faint num">{scans.length}</span>
           </h3>
+          <SpaceSwitcher spaces={spaces} active={active} counts={perSpace} onSwitch={switchTo} onNew={() => setSpaceEditor("new")} onEdit={(sp) => setSpaceEditor(sp)} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <AddMenu onScan={onScan} onManual={onManual} onBarcode={onBarcode} />
+          <AddMenu onScan={onScan} onManual={onManual} onBarcode={onBarcode} onNewSpace={() => setSpaceEditor("new")} onNewGroup={() => setColEditor("new")} />
           {scans.length > 0 && (
             <button onClick={() => (selecting ? endSelect() : setSelecting(true))} className={clsx("btn-ghost h-10 px-4 text-[14px]", selecting && "border-signal")}>
               <CheckSquare className="size-4" /> {selecting ? t("rs.done") : t("rs.select")}
@@ -223,6 +235,12 @@ export function RecentScans({ scans: raw, rules, onOpen, onRemove, onClear, onSc
               {cols.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               <option value="-">{t("rs.noGroup")}</option>
             </select>
+            {spaces.length > 1 && (
+              <select disabled={!chosen.length} value="" onChange={(e) => { collections.setMeta(chosen.map((s) => s.clientHash), { space: e.target.value === MAIN ? undefined : e.target.value }); flash(t("rs.moved", { n: chosen.length })); endSelect(); }} className="h-9 rounded-full border border-line bg-panel px-3 text-[13px] text-ink">
+                <option value="" disabled>{t("rs.moveToSpace")}</option>
+                {spaces.filter((x) => x.id !== active).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </select>
+            )}
             <button disabled={!chosen.length} onClick={() => remove(chosen)} className="flex h-9 items-center gap-1.5 rounded-full bg-fail/15 px-3 text-[13px] text-fail disabled:opacity-40"><Trash2 className="size-4" /> <span className="hidden sm:inline">{t("adm.delete")}</span></button>
           </motion.div>
         )}
@@ -236,8 +254,9 @@ export function RecentScans({ scans: raw, rules, onOpen, onRemove, onClear, onSc
         )}
       </AnimatePresence>
 
-      <EditSheet scan={editing} meta={editing ? meta[editing.clientHash] : undefined} cols={cols} name={editing ? nameOf(editing) : ""} onClose={() => setEditing(null)} />
-      <GroupEditor value={colEditor} onClose={() => setColEditor(null)} onDeleted={(id) => { if (col === id) setCol("all"); }} />
+      <EditSheet scan={editing} meta={editing ? meta[editing.clientHash] : undefined} cols={cols} spaces={spaces} name={editing ? nameOf(editing) : ""} onClose={() => setEditing(null)} />
+      <GroupEditor kind="group" value={colEditor} onClose={() => setColEditor(null)} onDeleted={(id) => { if (col === id) setCol("all"); }} />
+      <GroupEditor kind="space" value={spaceEditor} onClose={() => setSpaceEditor(null)} onDeleted={() => undefined} />
     </div>
   );
 }
@@ -300,7 +319,7 @@ function Card({ s, name, m, col, selecting, selected, inReport, onOpen, onEdit, 
           </span>
           {m?.note && <span className="mt-1.5 line-clamp-2 block text-[12px] italic text-ink-dim">“{m.note}”</span>}
           <span className="mt-1.5 block font-mono text-[10px] text-ink-faint num">
-            {new Date(s.savedAt).toLocaleString(lang === "sr" ? "sr-Latn-RS" : undefined, { dateStyle: "medium", timeStyle: "short" })}
+            {new Date(s.savedAt).toLocaleString(localeOf(lang), { dateStyle: "medium", timeStyle: "short" })}
           </span>
         </span>
       </button>
@@ -346,7 +365,7 @@ function usePopover() {
   return { open, setOpen, ref };
 }
 
-function AddMenu({ onScan, onManual, onBarcode }: { onScan: () => void; onManual: () => void; onBarcode: (c: string) => void }) {
+function AddMenu({ onScan, onManual, onBarcode, onNewSpace, onNewGroup }: { onScan: () => void; onManual: () => void; onBarcode: (c: string) => void; onNewSpace: () => void; onNewGroup: () => void }) {
   const { t } = useT();
   const { open, setOpen, ref } = usePopover();
   const [code, setCode] = useState("");
@@ -358,6 +377,9 @@ function AddMenu({ onScan, onManual, onBarcode }: { onScan: () => void; onManual
           <motion.div initial={{ opacity: 0, y: -6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.97 }} transition={{ duration: 0.16 }} className="absolute left-0 top-12 z-30 w-72 origin-top-left rounded-2xl border border-line bg-panel p-2 shadow-[0_20px_60px_-20px_rgb(0_0_0/0.45)] md:left-auto md:right-0 md:origin-top-right">
             <MenuItem icon={ScanBarcode} onClick={() => { setOpen(false); onScan(); }}>{t("dock.scan")}</MenuItem>
             <MenuItem icon={Camera} onClick={() => { setOpen(false); onManual(); }}>{t("cap.manual")}</MenuItem>
+            <div className="my-1 h-px bg-line" />
+            <MenuItem icon={Layers} onClick={() => { setOpen(false); onNewSpace(); }}>{t("rs.newSpace")}</MenuItem>
+            <MenuItem icon={FolderPlus} onClick={() => { setOpen(false); onNewGroup(); }}>{t("rs.newGroup")}</MenuItem>
             <form
               onSubmit={(e) => { e.preventDefault(); const c = code.replace(/\D/g, ""); if (c.length >= 8) { setOpen(false); setCode(""); onBarcode(c); } }}
               className="mt-1 flex items-center gap-1.5 rounded-xl border border-line bg-canvas p-1 pl-3"
@@ -422,16 +444,16 @@ function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () 
 
 const FIELD = "h-11 w-full rounded-xl border border-line bg-canvas px-3.5 text-[14px] text-ink placeholder:text-ink-faint focus:border-signal focus:outline-none";
 
-function EditSheet({ scan, meta, cols, name, onClose }: { scan: ScanView | null; meta?: ScanMeta; cols: Collection[]; name: string; onClose: () => void }) {
+function EditSheet({ scan, meta, cols, spaces, name, onClose }: { scan: ScanView | null; meta?: ScanMeta; cols: Collection[]; spaces: Space[]; name: string; onClose: () => void }) {
   const { t } = useT();
   const [form, setForm] = useState<ScanMeta>({});
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- load the item being edited
-    if (scan) setForm({ name: meta?.name ?? "", note: meta?.note ?? "", col: meta?.col, fav: meta?.fav });
+    if (scan) setForm({ name: meta?.name ?? "", note: meta?.note ?? "", col: meta?.col, fav: meta?.fav, space: meta?.space });
   }, [scan, meta]);
   if (!scan) return <Sheet open={false} onClose={onClose} title="">{null}</Sheet>;
   const save = () => {
-    collections.setMeta([scan.clientHash], { name: form.name?.trim() || undefined, note: form.note?.trim() || undefined, col: form.col || undefined, fav: form.fav });
+    collections.setMeta([scan.clientHash], { name: form.name?.trim() || undefined, note: form.note?.trim() || undefined, col: form.col || undefined, fav: form.fav, space: form.space && form.space !== MAIN ? form.space : undefined });
     onClose();
   };
   return (
@@ -443,6 +465,14 @@ function EditSheet({ scan, meta, cols, name, onClose }: { scan: ScanView | null;
         <option value="">{t("rs.noGroup")}</option>
         {cols.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
       </select>
+      {spaces.length > 1 && (
+        <>
+          <label className="mt-3 block text-[12px] text-ink-faint">{t("rs.space")}</label>
+          <select value={form.space ?? MAIN} onChange={(e) => setForm({ ...form, space: e.target.value })} className={clsx(FIELD, "mt-1")}>
+            {spaces.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+        </>
+      )}
       <label className="mt-3 block text-[12px] text-ink-faint">{t("rs.note")}</label>
       <textarea value={form.note ?? ""} onChange={(e) => setForm({ ...form, note: e.target.value.slice(0, 280) })} rows={3} placeholder={t("rs.notePh")} className={clsx(FIELD, "mt-1 h-auto resize-none py-2.5")} />
       <label className="mt-3 flex cursor-pointer items-center gap-2.5 text-[14px] text-ink">
@@ -454,7 +484,7 @@ function EditSheet({ scan, meta, cols, name, onClose }: { scan: ScanView | null;
   );
 }
 
-function GroupEditor({ value, onClose, onDeleted }: { value: Collection | "new" | null; onClose: () => void; onDeleted: (id: string) => void }) {
+function GroupEditor({ kind, value, onClose, onDeleted }: { kind: "group" | "space"; value: Collection | Space | "new" | null; onClose: () => void; onDeleted: (id: string) => void }) {
   const { t } = useT();
   const [name, setName] = useState("");
   const [color, setColor] = useState(COLORS[0]);
@@ -469,13 +499,17 @@ function GroupEditor({ value, onClose, onDeleted }: { value: Collection | "new" 
   const isNew = value === "new";
   const save = () => {
     if (!name.trim()) return;
-    if (isNew) { if (!collections.add(name, color)) { setErr(t("adm.dup")); return; } }
+    if (kind === "space") {
+      if (isNew) { if (!collections.addSpace(name, color)) { setErr(t("rs.dupSpace")); return; } }
+      else if (value) collections.updateSpace(value.id, { name, color });
+    } else if (isNew) { if (!collections.add(name, color)) { setErr(t("adm.dup")); return; } }
     else if (value) collections.update(value.id, { name, color });
     onClose();
   };
   return (
-    <Sheet open={!!value} onClose={onClose} title={isNew ? t("rs.newGroup") : t("rs.editGroup")}>
-      <input autoFocus value={name} onChange={(e) => { setName(e.target.value.slice(0, 40)); setErr(""); }} onKeyDown={(e) => e.key === "Enter" && save()} placeholder={t("rs.groupPh")} className={FIELD} />
+    <Sheet open={!!value} onClose={onClose} title={kind === "space" ? (isNew ? t("rs.newSpace") : t("rs.editSpace")) : isNew ? t("rs.newGroup") : t("rs.editGroup")}>
+      {kind === "space" && <p className="mb-3 text-[13px] leading-relaxed text-ink-dim">{t("rs.spaceHint")}</p>}
+      <input autoFocus value={name} onChange={(e) => { setName(e.target.value.slice(0, 40)); setErr(""); }} onKeyDown={(e) => e.key === "Enter" && save()} placeholder={kind === "space" ? t("rs.spacePh") : t("rs.groupPh")} className={FIELD} />
       <div className="mt-4 flex flex-wrap gap-2.5">
         {COLORS.map((c) => (
           <button key={c} onClick={() => setColor(c)} aria-label={c} className={clsx("size-9 rounded-full border-2 transition", color === c ? "scale-110 border-ink" : "border-transparent")} style={{ background: c }} />
@@ -484,7 +518,7 @@ function GroupEditor({ value, onClose, onDeleted }: { value: Collection | "new" 
       {err && <p className="mt-3 text-[13px] text-fail">{err}</p>}
       <div className="mt-5 flex gap-2">
         {!isNew && value && (
-          <button onClick={() => { if (confirm(t("adm.deleteQ", { x: value.name }))) { collections.remove(value.id); onDeleted(value.id); onClose(); } }} className="flex h-12 items-center gap-2 rounded-2xl bg-fail/12 px-4 text-[14px] text-fail"><Trash2 className="size-4" /> {t("adm.delete")}</button>
+          <button onClick={() => { if (confirm(kind === "space" ? t("rs.deleteSpaceQ", { x: value.name }) : t("adm.deleteQ", { x: value.name }))) { if (kind === "space") collections.removeSpace(value.id); else collections.remove(value.id); onDeleted(value.id); onClose(); } }} className="flex h-12 items-center gap-2 rounded-2xl bg-fail/12 px-4 text-[14px] text-fail"><Trash2 className="size-4" /> {t("adm.delete")}</button>
         )}
         <button onClick={save} disabled={!name.trim()} className="btn-signal !h-12 flex-1 !rounded-2xl"><Check className="size-4" /> {isNew ? t("rs.create") : t("adm.update")}</button>
       </div>
@@ -506,6 +540,48 @@ function Empty({ onScan, onManual }: { onScan: () => void; onManual: () => void 
         <button onClick={onScan} className="btn-signal h-11 px-5 text-[14px]"><ScanBarcode className="size-4" /> {t("dock.scan")}</button>
         <button onClick={onManual} className="btn-ghost h-11 px-5 text-[14px]"><Camera className="size-4" /> {t("cap.manual")}</button>
       </div>
+    </div>
+  );
+}
+
+/** The active list, with a menu to switch, create and edit lists. */
+function SpaceSwitcher({ spaces, active, counts, onSwitch, onNew, onEdit }: {
+  spaces: Space[]; active: string; counts: Map<string, number>; onSwitch: (id: string) => void; onNew: () => void; onEdit: (s: Space) => void;
+}) {
+  const { t } = useT();
+  const { open, setOpen, ref } = usePopover();
+  const cur = spaces.find((x) => x.id === active) ?? spaces[0];
+  return (
+    <div ref={ref} className="relative mt-3">
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" className="flex h-10 items-center gap-2 rounded-full border border-line bg-panel pl-3 pr-3.5 text-[14px] text-ink transition hover:border-line-strong">
+        <Layers className="size-4 text-ink-faint" />
+        <span className="text-ink-faint">{t("rs.space")}:</span>
+        <span className="size-2.5 rounded-full" style={{ background: cur.color }} />
+        <span className="max-w-[10rem] truncate font-medium">{cur.name}</span>
+        <ChevronDown className={clsx("size-4 text-ink-faint transition", open && "rotate-180")} />
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div role="menu" initial={{ opacity: 0, y: -6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.97 }} transition={{ duration: 0.16 }} className="absolute left-0 top-12 z-30 w-72 origin-top-left rounded-2xl border border-line bg-panel p-1.5 shadow-[0_20px_60px_-20px_rgb(0_0_0/0.45)]">
+            <div className="px-3 pb-1 pt-2 font-mono text-[10px] tracking-[0.12em] text-ink-faint">{t("rs.spaces").toUpperCase()}</div>
+            {spaces.map((x) => (
+              <div key={x.id} className={clsx("flex items-center rounded-xl transition", x.id === active ? "bg-signal/12" : "hover:bg-panel-2")}>
+                <button role="menuitemradio" aria-checked={x.id === active} onClick={() => { setOpen(false); onSwitch(x.id); }} className="flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2.5 text-left text-[14px] text-ink">
+                  <span className="size-2.5 shrink-0 rounded-full" style={{ background: x.color }} />
+                  <span className="truncate">{x.name}</span>
+                  <span className="ml-auto font-mono text-[11px] text-ink-faint num">{counts.get(x.id) ?? 0}</span>
+                  {x.id === active && <Check className="size-4 shrink-0 text-signal-ink" />}
+                </button>
+                {x.id !== MAIN && (
+                  <button onClick={() => { setOpen(false); onEdit(x); }} aria-label={t("rs.editSpace")} className="mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-full text-ink-faint hover:bg-ink/10 hover:text-ink"><Pencil className="size-3.5" /></button>
+                )}
+              </div>
+            ))}
+            <div className="my-1 h-px bg-line" />
+            <MenuItem icon={Plus} onClick={() => { setOpen(false); onNew(); }}>{t("rs.newSpace")}</MenuItem>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

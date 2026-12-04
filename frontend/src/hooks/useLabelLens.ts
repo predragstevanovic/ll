@@ -6,6 +6,7 @@ import { aiEnabled, analyzeLabel, confirmScan, markAiOff } from "@/lib/api";
 import { barcodeFromImage } from "@/lib/barcode";
 import { clientOnlyHits, worst } from "@/lib/engine";
 import { prepareImage } from "@/lib/image";
+import { collections } from "@/lib/collections";
 import * as l1 from "@/lib/l1-cache";
 import type { ManualEntry } from "@/lib/manual";
 import { fetchProduct, ProductNotFound, rankAlternatives, searchCategory, validBarcode, type Alternative, type OffProduct } from "@/lib/off";
@@ -52,6 +53,7 @@ export function useLabelLens() {
 
   const remember = useCallback(async (view: ScanView, ruleVersion: number) => {
     if (view.state !== "COMPLETE") return;
+    collections.claim(view.clientHash);
     await l1.putScan(view, view.subject ? 0 : ruleVersion).catch(() => {});
     setRecent((await l1.recentScans().catch(() => [])).filter(notDemo));
   }, []);

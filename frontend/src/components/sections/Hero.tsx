@@ -48,9 +48,10 @@ export function Hero() {
         style={{ scale: lensScale }}
         className="pointer-events-none absolute left-1/2 top-[19%] -translate-x-1/2 -translate-y-1/2 md:left-[72%] md:top-[46%]"
       >
-        <div className="absolute inset-0 -m-10 rounded-full bg-[radial-gradient(circle,rgb(160_241_16/0.2),transparent_70%)] blur-xl" />
-        <div className="relative rounded-2xl border border-line bg-canvas/70 p-3.5 backdrop-blur-md md:p-5">
-          <LogoMark draw size={56} className="text-ink md:size-[84px] lg:size-[104px]" />
+        <div className="absolute inset-0 -m-8 rounded-full bg-[radial-gradient(circle,rgb(160_241_16/0.16),transparent_70%)] blur-xl md:-m-10 md:bg-[radial-gradient(circle,rgb(160_241_16/0.2),transparent_70%)]" />
+        {/* phones: smaller and softer so it never competes with the headline */}
+        <div className="relative rounded-xl border border-line bg-canvas/50 p-2.5 opacity-75 backdrop-blur-md md:rounded-2xl md:bg-canvas/70 md:p-5 md:opacity-100">
+          <LogoMark draw size={40} className="text-ink md:size-[84px] lg:size-[104px]" />
         </div>
       </motion.div>
 

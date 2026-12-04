@@ -12,7 +12,7 @@ import {
 import { LogoMark } from "@/components/brand/LogoMark";
 import { useAuth } from "@/lib/auth";
 import { useCategories } from "@/lib/categories";
-import { useT } from "@/lib/i18n";
+import { localeOf, useT } from "@/lib/i18n";
 import {
   basketScore, byVerdict, conclusion, findSwap, itemScore, report, scoreTier, toCsv, useReport,
   type ReportDraft, type ReportItem,
@@ -79,7 +79,7 @@ export function ReportView() {
   const score = basketScore(items);
   const cats = useMemo(() => new Map(categories.map((x) => [x.id, x])), [categories]);
   const when = saved ? new Date(saved.created_at) : today;
-  const date = when?.toLocaleDateString(lang === "sr" ? "sr-Latn-RS" : "en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const date = when?.toLocaleDateString(localeOf(lang), { day: "numeric", month: "long", year: "numeric" });
   const title = doc.title || t("rep.untitled");
   const swapsFound = items.filter((i) => i.swap);
   const swappable = items.filter((i) => i.status !== "PASS" && i.barcode && i.swap === undefined);

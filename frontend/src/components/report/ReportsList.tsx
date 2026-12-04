@@ -5,7 +5,7 @@ import clsx from "clsx";
 import { ArrowUpRight, FileText, Loader2, Trash2 } from "lucide-react";
 import { RequireRole } from "@/components/auth/RequireRole";
 import { useAuth } from "@/lib/auth";
-import { useT } from "@/lib/i18n";
+import { localeOf, useT } from "@/lib/i18n";
 import type { ReportItem } from "@/lib/report";
 import { atLeast, supabase } from "@/lib/supabase";
 
@@ -50,7 +50,7 @@ function List() {
     void load();
   };
 
-  const fmt = (d: string) => new Date(d).toLocaleDateString(lang === "sr" ? "sr-Latn-RS" : "en-GB", { day: "numeric", month: "short", year: "numeric" });
+  const fmt = (d: string) => new Date(d).toLocaleDateString(localeOf(lang), { day: "numeric", month: "short", year: "numeric" });
 
   return (
     <div className="mx-auto max-w-5xl px-5 pb-40 pt-28 md:px-8">
