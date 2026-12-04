@@ -11,14 +11,18 @@ import {
 } from "lucide-react";
 import { LogoMark } from "@/components/brand/LogoMark";
 import { useAuth } from "@/lib/auth";
-import { useCategories } from "@/lib/categories";
+import { MAIN, allSpaces, collections, localizeCols, useCollections, type Space } from "@/lib/collections";
+import { SpaceSwitcher } from "@/components/scanner/RecentScans";
 import { localeOf, useT } from "@/lib/i18n";
 import {
-  basketScore, byVerdict, conclusion, findSwap, itemScore, report, scoreTier, toCsv, useReport,
+  basketScore, byVerdict, conclusion, findSwap, itemScore, report, reportCount, scoreTier, toCsv, useReport,
   type ReportDraft, type ReportItem,
 } from "@/lib/report";
 import { ruleText } from "@/lib/ruleText";
-import { supabase, supabaseConfigured, type Category } from "@/lib/supabase";
+import { supabase, supabaseConfigured } from "@/lib/supabase";
+
+/** A category as the report shows it: the user's own categories from Recent scans. */
+type Cat = { id: string; name: string; color: string };
 import { trafficLights, type Band } from "@/lib/traffic";
 import type { Status } from "@/lib/types";
 
@@ -44,7 +48,11 @@ export function ReportView() {
   const router = useRouter();
   const draft = useReport();
   const { session, account } = useAuth();
-  const { items: categories } = useCategories();
+  const { collections: rawCols, meta, spaces: userSpaces, active: activeRaw } = useCollections();
+  const categories = useMemo<Cat[]>(() => localizeCols(rawCols, t), [rawCols, t]);
+  const spaces = useMemo(() => allSpaces(userSpaces, t), [userSpaces, t]);
+  const active = spaces.some((x) => x.id === activeRaw) ? activeRaw! : MAIN;
+  const program = spaces.find((x) => x.id === active)!;
   const [saved, setSaved] = useState<Saved | null>(null);
   const [loadingSaved, setLoadingSaved] = useState(false);
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -78,9 +86,19 @@ export function ReportView() {
   const c = useMemo(() => conclusion(items, t), [items, t]);
   const score = basketScore(items);
   const cats = useMemo(() => new Map(categories.map((x) => [x.id, x])), [categories]);
+  /** Live category from Recent scans (by the scan's hash); frozen copy in saved reports. */
+  const catOf = (it: ReportItem): Cat | undefined => {
+    if (readOnly) return it.cat ? { id: it.cat.name, ...it.cat } : undefined;
+    const id = (it.hash ? meta[it.hash]?.col : undefined) ?? it.col ?? undefined;
+    return id ? cats.get(id) : undefined;
+  };
+  const setCat = (it: ReportItem, id: string) => {
+    if (it.hash) collections.setMeta([it.hash], { col: id || undefined });
+    else report.setCol(it.key, id || null);
+  };
   const when = saved ? new Date(saved.created_at) : today;
   const date = when?.toLocaleDateString(localeOf(lang), { day: "numeric", month: "long", year: "numeric" });
-  const title = doc.title || t("rep.untitled");
+  const title = doc.title || (!readOnly && active !== MAIN ? program.name : t("rep.untitled"));
   const swapsFound = items.filter((i) => i.swap);
   const swappable = items.filter((i) => i.status !== "PASS" && i.barcode && i.swap === undefined);
 
@@ -88,13 +106,14 @@ export function ReportView() {
     if (group === "verdict") return [{ key: "all", label: "", items }];
     const by = new Map<string, ReportItem[]>();
     for (const it of items) {
-      const k = it.categoryId != null && cats.has(it.categoryId) ? String(it.categoryId) : "none";
+      const k = catOf(it)?.id ?? "none";
       by.set(k, [...(by.get(k) ?? []), it]);
     }
     return [...by.entries()]
-      .map(([k, list]) => ({ key: k, label: k === "none" ? t("rep.noCategory") : cats.get(Number(k))!.name, color: cats.get(Number(k))?.color, items: list }))
+      .map(([k, list]) => { const c0 = k === "none" ? undefined : catOf(list[0]); return { key: k, label: c0?.name ?? t("rep.noCategory"), color: c0?.color, items: list }; })
       .sort((a, b) => (a.key === "none" ? 1 : b.key === "none" ? -1 : a.label.localeCompare(b.label)));
-  }, [group, items, cats, t]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- catOf reads cats/meta/readOnly
+  }, [group, items, cats, meta, readOnly, t]);
 
   const runSwaps = async () => {
     const rules = draft.rules;
@@ -120,7 +139,7 @@ export function ReportView() {
     ].filter(Boolean).join("\n");
     const { data, error } = await supabase()
       .from("reports")
-      .insert({ title, note: draft.note || null, conclusion: text, items: draft.items, rules: draft.rules })
+      .insert({ title, note: draft.note || null, conclusion: text, items: draft.items.map((it) => { const k = catOf(it); return { ...it, cat: k ? { name: k.name, color: k.color } : null }; }), rules: draft.rules })
       .select("id")
       .single();
     if (error || !data) { setStatus("error"); return; }
@@ -129,7 +148,7 @@ export function ReportView() {
   };
 
   const exportCsv = () => {
-    const csv = toCsv(items, t, (id) => (id != null ? cats.get(id)?.name ?? "" : ""));
+    const csv = toCsv(items, t, (it) => catOf(it)?.name ?? "");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     a.download = `${title.replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase() || "labellens"}.csv`;
@@ -147,7 +166,7 @@ export function ReportView() {
 
   if (loadingSaved) return <div className="flex min-h-[60vh] items-center justify-center"><Loader2 className="size-6 animate-spin text-ink-faint" /></div>;
 
-  if (!items.length) return <EmptyReport />;
+  if (!items.length) return <EmptyReport bar={!readOnly && spaces.length > 1 ? <ProgramBar spaces={spaces} active={active} /> : null} />;
 
   return (
     <div className={clsx("mx-auto max-w-5xl px-4 pb-40 pt-24 sm:px-5 md:px-8 md:pt-28 print:max-w-none print:p-0", opts.compact && "report-compact")}>
@@ -172,6 +191,7 @@ export function ReportView() {
           <PrintMenu opts={opts} setOpts={setOpts} />
         </div>
       </div>
+      {!readOnly && spaces.length > 1 && <div className="mb-5 print:hidden"><ProgramBar spaces={spaces} active={active} /></div>}
       {status === "saved" && savedId && (
         <p className="mb-6 rounded-xl border border-pass/40 bg-pass/10 px-4 py-3 text-[14px] text-ink print:hidden">
           {t("rep.savedNote")} <a className="underline underline-offset-4" href={`/report?id=${savedId}`}>{t("rep.open")}</a> · <a className="underline underline-offset-4" href="/reports">{t("nav.reports")}</a>
@@ -214,7 +234,7 @@ export function ReportView() {
                     <input
                       value={draft.title}
                       onChange={(e) => report.patch({ title: e.target.value.slice(0, 120) })}
-                      placeholder={t("rep.titlePh")}
+                      placeholder={active !== MAIN ? program.name : t("rep.titlePh")}
                       className="peer w-full border-b-2 border-dashed border-line-strong bg-transparent pb-2 pr-8 font-display text-[26px] font-bold leading-tight tracking-[-0.03em] text-ink transition-colors placeholder:font-medium placeholder:text-ink-faint/70 hover:border-ink-faint focus:border-solid focus:border-signal focus:outline-none sm:text-3xl md:text-4xl"
                     />
                     {draft.title && (
@@ -307,7 +327,7 @@ export function ReportView() {
                   </div>
                 )}
                 <ul className="space-y-3">
-                  {g.items.map((it) => <MobileItem key={it.key} it={it} readOnly={readOnly} categories={categories} cat={it.categoryId != null ? cats.get(it.categoryId) : undefined} />)}
+                  {g.items.map((it) => <MobileItem key={it.key} it={it} readOnly={readOnly} categories={categories} cat={catOf(it)} onCat={setCat} />)}
                 </ul>
               </li>
             ))}
@@ -338,7 +358,7 @@ export function ReportView() {
                       </td>
                     </tr>
                   )}
-                  {g.items.map((it) => <Row key={it.key} it={it} readOnly={readOnly} categories={categories} cat={it.categoryId != null ? cats.get(it.categoryId) : undefined} opts={opts} />)}
+                  {g.items.map((it) => <Row key={it.key} it={it} readOnly={readOnly} categories={categories} cat={catOf(it)} onCat={setCat} opts={opts} />)}
                 </tbody>
               ))}
             </table>
@@ -378,7 +398,7 @@ export function ReportView() {
   );
 }
 
-function EmptyReport() {
+function EmptyReport({ bar }: { bar?: React.ReactNode }) {
   const { t } = useT();
   const steps = [
     { icon: ScanBarcode, k: "rep.how1" },
@@ -387,6 +407,7 @@ function EmptyReport() {
   ] as const;
   return (
     <div className="mx-auto flex min-h-[70vh] max-w-2xl flex-col items-center justify-center px-5 pb-32 pt-28 text-center">
+      {bar && <div className="mb-8">{bar}</div>}
       <span className="flex size-16 items-center justify-center rounded-2xl border border-line bg-panel"><FileText className="size-7 text-signal-ink" /></span>
       <h1 className="mt-6 font-display text-4xl font-bold tracking-[-0.035em] text-ink">{t("rep.emptyTitle")}</h1>
       <p className="mt-3 max-w-md text-[15px] leading-relaxed text-ink-dim">{t("rep.emptyBody")}</p>
@@ -517,7 +538,7 @@ function Bucket({ status, title, lines, empty }: { status: Status; title: string
   );
 }
 
-function Row({ it, readOnly, categories, cat, opts }: { it: ReportItem; readOnly: boolean; categories: Category[]; cat?: Category; opts: PrintOpts }) {
+function Row({ it, readOnly, categories, cat, onCat, opts }: { it: ReportItem; readOnly: boolean; categories: Cat[]; cat?: Cat; onCat: (it: ReportItem, id: string) => void; opts: PrintOpts }) {
   const { t } = useT();
   const Icon = ICON[it.status];
   const reasons = [...new Set(it.hits.map((h) => ruleText(h, t)))];
@@ -550,8 +571,8 @@ function Row({ it, readOnly, categories, cat, opts }: { it: ReportItem; readOnly
         ) : (
           <>
             <select
-              value={it.categoryId ?? ""}
-              onChange={(e) => report.setCategory(it.key, e.target.value ? Number(e.target.value) : null)}
+              value={cat?.id ?? ""}
+              onChange={(e) => onCat(it, e.target.value)}
               className="h-8 max-w-40 rounded-lg border border-line bg-canvas px-2 text-[12px] text-ink print:hidden"
               aria-label={t("rep.colCategory")}
             >
@@ -584,7 +605,7 @@ function Row({ it, readOnly, categories, cat, opts }: { it: ReportItem; readOnly
 }
 
 /** Phone layout of one product: a card instead of a wide table row. */
-function MobileItem({ it, readOnly, categories, cat }: { it: ReportItem; readOnly: boolean; categories: Category[]; cat?: Category }) {
+function MobileItem({ it, readOnly, categories, cat, onCat }: { it: ReportItem; readOnly: boolean; categories: Cat[]; cat?: Cat; onCat: (it: ReportItem, id: string) => void }) {
   const { t } = useT();
   const Icon = ICON[it.status];
   const reasons = [...new Set(it.hits.map((h) => ruleText(h, t)))];
@@ -622,8 +643,8 @@ function MobileItem({ it, readOnly, categories, cat }: { it: ReportItem; readOnl
         cat && <p className="mt-2 flex items-center gap-1.5 text-[12px] text-ink-dim"><span className="size-2 rounded-full" style={{ background: cat.color }} />{cat.name}</p>
       ) : (
         <select
-          value={it.categoryId ?? ""}
-          onChange={(e) => report.setCategory(it.key, e.target.value ? Number(e.target.value) : null)}
+          value={cat?.id ?? ""}
+          onChange={(e) => onCat(it, e.target.value)}
           className="mt-3 h-10 w-full rounded-xl border border-line bg-panel px-3 text-[13px] text-ink"
           aria-label={t("rep.colCategory")}
         >
@@ -633,4 +654,10 @@ function MobileItem({ it, readOnly, categories, cat }: { it: ReportItem; readOnl
       )}
     </li>
   );
+}
+
+/** Which program's report is open; switching it switches the whole page. */
+function ProgramBar({ spaces, active }: { spaces: Space[]; active: string }) {
+  const counts = new Map(spaces.map((x) => [x.id, reportCount(x.id)])); // cheap, always current
+  return <SpaceSwitcher spaces={spaces} active={active} counts={counts} onSwitch={(id) => collections.switchSpace(id)} />;
 }

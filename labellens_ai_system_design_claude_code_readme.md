@@ -544,6 +544,8 @@ flowchart LR
     Saved -- "?id=…  copy link" --> Shared["Read-only view"]
 ```
 
+**Program and category:** a report belongs to the program that is open (switchable on the report page). Inside it, "By category" groups by the user's own categories from Recent scans, read live through the scan's `clientHash`, so changing a category in either place changes both. Saved reports freeze the category name and colour.
+
 **Item score:** fits 80–100, borderline 45–75, avoid 0–40, lower inside the band for each extra problem. This keeps the number and the recommendation from ever contradicting each other.
 
 **Swap guard:** open data is noisy (a hot sauce tagged as a sweet spread). A swap must:
@@ -567,6 +569,8 @@ flowchart LR
 | Per product: favourite, own name, note, category, add to report, delete | localStorage meta keyed by `clientHash` |
 | Bulk: select all, add to report, move to category, delete; clear whole list | both |
 | Add: camera, typed barcode, label photo | scanner |
+| **Programs** ("Kućna kupovina", "Za mamu"…): create, rename, recolour, delete, switch, move products between them; new scans land in the open program | localStorage `ll-collections` (`spaces`, `active`) |
+| **One report per program**: Main uses `ll-report`, every other program `ll-report:<id>`; the title defaults to the program name | localStorage |
 
 **Why device-only:** history is personal and must work offline in a shop aisle, so nothing leaves the phone. Only the anonymous product data feeds the shared knowledge base (§10.3).
 

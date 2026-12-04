@@ -544,9 +544,9 @@ function Empty({ onScan, onManual }: { onScan: () => void; onManual: () => void 
   );
 }
 
-/** The active list, with a menu to switch, create and edit lists. */
-function SpaceSwitcher({ spaces, active, counts, onSwitch, onNew, onEdit }: {
-  spaces: Space[]; active: string; counts: Map<string, number>; onSwitch: (id: string) => void; onNew: () => void; onEdit: (s: Space) => void;
+/** The active program, with a menu to switch (and, in Recent scans, create and edit) programs. */
+export function SpaceSwitcher({ spaces, active, counts, onSwitch, onNew, onEdit }: {
+  spaces: Space[]; active: string; counts: Map<string, number>; onSwitch: (id: string) => void; onNew?: () => void; onEdit?: (s: Space) => void;
 }) {
   const { t } = useT();
   const { open, setOpen, ref } = usePopover();
@@ -572,13 +572,17 @@ function SpaceSwitcher({ spaces, active, counts, onSwitch, onNew, onEdit }: {
                   <span className="ml-auto font-mono text-[11px] text-ink-faint num">{counts.get(x.id) ?? 0}</span>
                   {x.id === active && <Check className="size-4 shrink-0 text-signal-ink" />}
                 </button>
-                {x.id !== MAIN && (
+                {x.id !== MAIN && onEdit && (
                   <button onClick={() => { setOpen(false); onEdit(x); }} aria-label={t("rs.editSpace")} className="mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-full text-ink-faint hover:bg-ink/10 hover:text-ink"><Pencil className="size-3.5" /></button>
                 )}
               </div>
             ))}
-            <div className="my-1 h-px bg-line" />
-            <MenuItem icon={Plus} onClick={() => { setOpen(false); onNew(); }}>{t("rs.newSpace")}</MenuItem>
+            {onNew && (
+              <>
+                <div className="my-1 h-px bg-line" />
+                <MenuItem icon={Plus} onClick={() => { setOpen(false); onNew(); }}>{t("rs.newSpace")}</MenuItem>
+              </>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import type { Key, T } from "./i18n";
 
 /**
  * The user's own groups for scanned products ("Breakfast", "For the kids"…)
@@ -63,6 +64,21 @@ const subscribe = (cb: () => void) => {
   return () => { listeners.delete(cb); window.removeEventListener("storage", onStorage); };
 };
 
+export const subscribeCollections = subscribe;
+
+/** The program that is open right now (falls back to Main if it was deleted). */
+export function activeSpace(): string {
+  const s = read();
+  return s.active && (s.spaces ?? []).some((x) => x.id === s.active) ? s.active : MAIN;
+}
+
+/** Starter categories follow the UI language until the user renames them. */
+export const localizeCols = (cols: Collection[], t: T) =>
+  cols.map((c) => (isStarter(c) ? { ...c, name: t(`rs.def.${c.id}` as Key) } : c));
+
+/** Main + the user's programs, Main named in the UI language. */
+export const allSpaces = (spaces: Space[] | undefined, t: T): Space[] => [{ id: MAIN, name: t("rs.mainSpace"), color: "#a0f110" }, ...(spaces ?? [])];
+
 export function useCollections(): State {
   return useSyncExternalStore(subscribe, read, () => EMPTY);
 }
@@ -121,6 +137,7 @@ export const collections = {
   removeSpace(id: string) {
     const s = read();
     const meta = Object.fromEntries(Object.entries(s.meta).map(([k, m]) => [k, m.space === id ? { ...m, space: undefined } : m]));
+    try { localStorage.removeItem(`ll-report:${id}`); } catch { /* ignore */ }
     write({ ...s, meta, spaces: (s.spaces ?? []).filter((x) => x.id !== id), active: s.active === id ? MAIN : s.active });
   },
   switchSpace(id: string) {

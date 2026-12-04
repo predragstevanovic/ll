@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { MAIN, activeSpace, subscribeCollections } from "./collections";
 import { getCountry } from "./country";
 import type { T } from "./i18n";
 import { fetchProduct, rankAlternatives, searchCategory } from "./off";
@@ -19,7 +20,14 @@ export interface ReportItem {
   nutriscore: string | null;
   nova: number | null;
   hits: TriggeredRule[];
+  /** Legacy team category (admin table); new reports use the user's own categories. */
   categoryId: number | null;
+  /** The scan's clientHash: links the item to its category in Recent scans. */
+  hash?: string;
+  /** Category for items without a hash (set on the report page). */
+  col?: string | null;
+  /** Category frozen into a saved report, so the read-only view shows it. */
+  cat?: { name: string; color: string } | null;
   addedAt: number;
   /** Better product from the same category, found on demand for WARN/FAIL items. */
   swap?: Swap | null;
@@ -40,40 +48,51 @@ export interface ReportDraft {
   rules: RuleProfile | null;
 }
 
+/** One draft per program: Main keeps the original key, others get `ll-report:<id>`. */
 const KEY = "ll-report";
 export const MAX_ITEMS = 40;
 const EMPTY: ReportDraft = { title: "", note: "", items: [], rules: null };
+const keyFor = (space: string) => (space === MAIN ? KEY : `${KEY}:${space}`);
 
-let cache: ReportDraft | null = null;
+const caches = new Map<string, ReportDraft>();
 const listeners = new Set<() => void>();
 
-function read(): ReportDraft {
-  if (cache) return cache;
+function readKey(k: string): ReportDraft {
+  const hit = caches.get(k);
+  if (hit) return hit;
+  let v = EMPTY;
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? "null");
-    cache = v && Array.isArray(v.items) ? { ...EMPTY, ...v } : EMPTY;
-  } catch {
-    cache = EMPTY;
-  }
-  return cache!;
+    const raw = JSON.parse(localStorage.getItem(k) ?? "null");
+    if (raw && Array.isArray(raw.items)) v = { ...EMPTY, ...raw };
+  } catch { /* corrupt: start empty */ }
+  caches.set(k, v);
+  return v;
 }
 
+const read = () => readKey(keyFor(activeSpace()));
+
 function write(next: ReportDraft) {
-  cache = next;
-  localStorage.setItem(KEY, JSON.stringify(next));
+  const k = keyFor(activeSpace());
+  caches.set(k, next);
+  try { localStorage.setItem(k, JSON.stringify(next)); } catch { /* quota */ }
   listeners.forEach((l) => l());
 }
 
 const subscribe = (cb: () => void) => {
   listeners.add(cb);
-  const onStorage = (e: StorageEvent) => { if (e.key === KEY) { cache = null; cb(); } };
+  const off = subscribeCollections(cb); // switching program switches the report
+  const onStorage = (e: StorageEvent) => { if (e.key?.startsWith(KEY)) { caches.delete(e.key); cb(); } };
   window.addEventListener("storage", onStorage);
-  return () => { listeners.delete(cb); window.removeEventListener("storage", onStorage); };
+  return () => { listeners.delete(cb); off(); window.removeEventListener("storage", onStorage); };
 };
 
+/** The open program's report. */
 export function useReport(): ReportDraft {
   return useSyncExternalStore(subscribe, read, () => EMPTY);
 }
+
+/** How many products each program's report holds (for the program picker). */
+export const reportCount = (space: string) => readKey(keyFor(space)).items.length;
 
 export const itemKey = (scan: ScanView) => scan.product?.barcode ?? scan.scanId ?? scan.clientHash;
 
@@ -90,6 +109,7 @@ export function toItem(scan: ScanView): ReportItem {
     nova: scan.product?.nova ?? null,
     hits: scan.triggeredRules.filter((r) => r.severity !== "PASS"),
     categoryId: null,
+    hash: scan.clientHash,
     addedAt: Date.now(),
   };
 }
@@ -103,15 +123,15 @@ export const report = {
     const existing = cur.items.find((i) => i.key === item.key);
     if (!existing && cur.items.length >= MAX_ITEMS) return false;
     const items = existing
-      ? cur.items.map((i) => (i.key === item.key ? { ...item, categoryId: i.categoryId } : i))
+      ? cur.items.map((i) => (i.key === item.key ? { ...item, categoryId: i.categoryId, col: i.col } : i))
       : [...cur.items, item];
     write({ ...cur, items, rules });
     return true;
   },
   remove: (key: string) => { const cur = read(); write({ ...cur, items: cur.items.filter((i) => i.key !== key) }); },
-  setCategory: (key: string, categoryId: number | null) => {
+  setCol: (key: string, col: string | null) => {
     const cur = read();
-    write({ ...cur, items: cur.items.map((i) => (i.key === key ? { ...i, categoryId } : i)) });
+    write({ ...cur, items: cur.items.map((i) => (i.key === key ? { ...i, col } : i)) });
   },
   setSwap: (key: string, swap: Swap | null) => {
     const cur = read();
@@ -200,14 +220,14 @@ export async function findSwap(item: ReportItem, rules: RuleProfile): Promise<Sw
 }
 
 /** Spreadsheet export (semicolon-separated, opens directly in Excel with EU locale). */
-export function toCsv(items: ReportItem[], t: T, categoryName: (id: number | null) => string) {
+export function toCsv(items: ReportItem[], t: T, categoryName: (item: ReportItem) => string) {
   const head = ["name", "brand", "barcode", "category", "verdict", "score", "sugar_g", "salt_g", "fat_g", "saturates_g", "kcal", "reasons", "swap"];
   const esc = (v: unknown) => {
     const x = v == null ? "" : String(v);
     return /[;"\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x;
   };
   const rows = items.map((i) => [
-    i.name, i.brand, i.barcode, categoryName(i.categoryId), i.status, itemScore(i),
+    i.name, i.brand, i.barcode, categoryName(i), i.status, itemScore(i),
     i.nutrition.sugarG, i.nutrition.saltG, i.nutrition.fatG, i.nutrition.saturatedFatG, i.nutrition.energyKcal,
     [...new Set(i.hits.map((h) => ruleText(h, t)))].join(" | "), i.swap?.name ?? "",
   ].map(esc).join(";"));
