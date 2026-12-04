@@ -35,7 +35,12 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
   useEffect(() => {
     const open = () => setScannerOpen(true);
     window.addEventListener("ll:scan", open);
-    const code = new URLSearchParams(location.search).get("barcode");
+    const params = new URLSearchParams(location.search);
+    const code = params.get("barcode");
+    if (params.get("scan") === "1") {
+      history.replaceState(null, "", "/");
+      window.setTimeout(open, 300);
+    }
     let timer = 0;
     if (code) timer = window.setTimeout(() => {
       void scanBarcode(code);
@@ -109,7 +114,7 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
         <ErrorBoundary label="Verdict">
           {ll.scan?.state === "COMPLETE" ? (
             <>
-              <VerdictPanel scan={ll.scan} inCompare={inCompare} onCompare={subject && subject.kind !== "demo" ? () => ll.toggleCompare(subject) : undefined} />
+              <VerdictPanel scan={ll.scan} rules={ll.rules} inCompare={inCompare} onCompare={subject && subject.kind !== "demo" ? () => ll.toggleCompare(subject) : undefined} />
               {ll.alternatives && <Alternatives data={ll.alternatives} onOpen={ll.openProduct} />}
             </>
           ) : (

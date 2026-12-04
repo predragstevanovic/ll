@@ -118,12 +118,16 @@ export interface RuleProfile {
   maxFatPer100g: number | null;
   /** Ingredient groups to avoid (spicy, pork, alcohol…), see AVOID in rules.ts. */
   avoid: string[];
+  /** Worst acceptable Nutri-Score (official label in DE, NL, BE, FR, ES, CH); null = ignore. */
+  maxNutriScore: "a" | "b" | "c" | "d" | null;
 }
 
 export interface TelemetrySummary {
   redis: "UP" | "DOWN";
   models: { extraction: string; fast: string; reasoning: string };
   promptVersion: string;
+  /** ENABLED when the backend has an Anthropic key. Absent on older backends. */
+  ai?: "ENABLED" | "DISABLED";
   counters: Record<string, number>;
 }
 

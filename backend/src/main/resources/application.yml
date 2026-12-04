@@ -30,6 +30,8 @@ spring:
       resourceserver:
         jwt:
           jwk-set-uri: ${SUPABASE_URL:https://example.supabase.co}/auth/v1/.well-known/jwks.json
+          # Supabase signs session tokens with ES256 (asymmetric signing keys); Spring defaults to RS256 only.
+          jws-algorithms: ES256,RS256
 
 labellens:
   cors-origins: ${CORS_ORIGINS:http://localhost:3000,https://*.vercel.app}

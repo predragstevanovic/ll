@@ -1,9 +1,11 @@
+import { getCountry } from "./country";
 import { parseLabel, sanitize, type ParsedLabel } from "./label-parser";
 
 /**
  * Reads a label photo on the device with Tesseract (WebAssembly). Free, no
- * server, no AI. The engine and the English + Serbian-Latin language data
- * (~5 MB) download on first use and are cached by the browser afterwards.
+ * server, no AI. English plus the languages of the chosen country (German,
+ * Dutch, French…) download on first use (2–4 MB each) and are cached by the
+ * browser afterwards.
  *
  * Two layout passes (auto + single block) are merged field by field: tables
  * with ruled lines read better in one, free-flowing labels in the other.
@@ -11,7 +13,8 @@ import { parseLabel, sanitize, type ParsedLabel } from "./label-parser";
 export async function readLabel(file: Blob, onProgress?: (p: number) => void): Promise<ParsedLabel & { text: string }> {
   const [{ createWorker }, image] = await Promise.all([import("tesseract.js"), prepare(file)]);
   let pass = 0;
-  const worker = await createWorker(["eng", "srp_latn"], 1, {
+  const langs = ["eng", ...getCountry().ocr];
+  const worker = await createWorker(langs, 1, {
     logger: (m) => {
       if (m.status === "recognizing text") onProgress?.(0.3 + (pass + m.progress) * 0.35);
       else if (typeof m.progress === "number") onProgress?.(Math.min(0.3, m.progress * 0.3));
@@ -31,7 +34,8 @@ export async function readLabel(file: Blob, onProgress?: (p: number) => void): P
     const [auto, block] = texts.map(parseLabel);
     const nutrition = sanitize({ ...auto.nutrition, ...block.nutrition });
     const ingredients = auto.ingredients.length > block.ingredients.length ? auto.ingredients : block.ingredients;
-    return { nutrition, ingredients, found: Object.keys(nutrition).length, text: block.found >= auto.found ? texts[1] : texts[0] };
+    const best = block.found >= auto.found ? block : auto;
+    return { nutrition, ingredients, found: Object.keys(nutrition).length, basis: best.basis, usPanel: auto.usPanel || block.usPanel, text: best === block ? texts[1] : texts[0] };
   } finally {
     await worker.terminate();
   }

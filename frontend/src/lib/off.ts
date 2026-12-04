@@ -109,7 +109,7 @@ export function offToScan(p: OffProduct, rules: RuleProfile, fetchMs = 0): ScanR
   const nutritionFacts = nutrition(p);
   const v = evaluate(rules, {
     nutrition: nutritionFacts, ingredients, additiveCodes: codes,
-    allergens: m.allergens, traces: m.traces, nova: m.nova, analysis: p.ingredients_analysis_tags,
+    allergens: m.allergens, traces: m.traces, nova: m.nova, nutriscore: m.nutriscore, analysis: p.ingredients_analysis_tags,
   });
   const name = productName(p);
   const extra: string[] = [];
@@ -157,12 +157,15 @@ const categoryCache = new Map<string, OffProduct[]>();
  * Popular products of the same category. Rule-independent, so it is fetched
  * once per category and session (the open search API allows ~10 requests/min).
  */
-export async function searchCategory(p: OffProduct, signal?: AbortSignal): Promise<OffProduct[]> {
+export async function searchCategory(p: OffProduct, signal?: AbortSignal, country?: string): Promise<OffProduct[]> {
   const category = p.compared_to_category || p.categories_tags?.at(-1);
   if (!category) return [];
-  const cached = categoryCache.get(category) ?? readSession(category);
+  const key = country ? `${country}:${category}` : category;
+  const cached = categoryCache.get(key) ?? readSession(key);
   if (cached) return dedupe(cached, p);
-  const url = `${BASE}/api/v2/search?categories_tags=${encodeURIComponent(category)}&fields=${FIELDS}&page_size=40&sort_by=popularity_key`;
+  // Products sold where the shopper is; the worldwide list fills in when the country has few.
+  const where = country ? `&countries_tags_en=${encodeURIComponent(country)}` : "";
+  const url = `${BASE}/api/v2/search?categories_tags=${encodeURIComponent(category)}${where}&fields=${FIELDS}&page_size=40&sort_by=popularity_key`;
   let res = await fetch(url, { signal });
   if (res.status === 503 || res.status === 429) {
     await new Promise((r) => setTimeout(r, 2500));
@@ -170,9 +173,10 @@ export async function searchCategory(p: OffProduct, signal?: AbortSignal): Promi
   }
   if (!res.ok) throw new Error(`search ${res.status}`);
   const body = (await res.json()) as { products?: OffProduct[] };
-  const list = body.products ?? [];
-  categoryCache.set(category, list);
-  try { sessionStorage.setItem(`off:cat:${category}`, JSON.stringify(list)); } catch { /* quota */ }
+  let list = body.products ?? [];
+  if (country && list.length < 8) list = [...list, ...(await searchCategory(p, signal).catch(() => []))];
+  categoryCache.set(key, list);
+  try { sessionStorage.setItem(`off:cat:${key}`, JSON.stringify(list)); } catch { /* quota */ }
   return dedupe(list, p);
 }
 

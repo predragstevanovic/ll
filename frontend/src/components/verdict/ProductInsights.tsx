@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import clsx from "clsx";
-import { Check, ExternalLink, GitCompareArrows, Share2 } from "lucide-react";
+import { Check, ExternalLink, FilePlus2, GitCompareArrows, Share2 } from "lucide-react";
+import { itemKey, report, useReport } from "@/lib/report";
 import { useT } from "@/lib/i18n";
 import { teaspoons, trafficLights, type Band } from "@/lib/traffic";
-import type { ProductMeta, ScanView } from "@/lib/types";
+import type { ProductMeta, RuleProfile, ScanView } from "@/lib/types";
 
 const NUTRI: Record<string, string> = { a: "#038141", b: "#85bb2f", c: "#fecb02", d: "#ee8100", e: "#e63e11" };
 const BAND: Record<Band, string> = {
@@ -84,9 +85,17 @@ export function AtAGlance({ scan }: { scan: ScanView }) {
   );
 }
 
-export function VerdictActions({ scan, explanation, inCompare, onCompare }: { scan: ScanView; explanation: string; inCompare: boolean; onCompare?: () => void }) {
+export function VerdictActions({ scan, rules, explanation, inCompare, onCompare }: { scan: ScanView; rules?: RuleProfile; explanation: string; inCompare: boolean; onCompare?: () => void }) {
   const [shared, setShared] = useState(false);
   const { t } = useT();
+  const draft = useReport();
+  const inReport = draft.items.some((i) => i.key === itemKey(scan));
+  const [full, setFull] = useState(false);
+  const addToReport = () => {
+    if (!rules) return;
+    if (inReport) { report.remove(itemKey(scan)); return; }
+    setFull(!report.add(scan, rules));
+  };
   const share = async () => {
     const text = `${t("act.shareText", { name: scan.productName ?? "", status: scan.status ?? "" })}\n${explanation}`;
     const url = scan.product ? `${location.origin}/?barcode=${scan.product.barcode}` : location.origin;
@@ -101,6 +110,12 @@ export function VerdictActions({ scan, explanation, inCompare, onCompare }: { sc
   };
   return (
     <div className="mt-6 flex flex-wrap gap-2">
+      {rules && (
+        <button onClick={addToReport} aria-pressed={inReport} className={clsx("btn-ghost h-10 px-4 text-[14px]", inReport && "!border-signal !bg-signal/15")}>
+          {inReport ? <Check className="size-4" /> : <FilePlus2 className="size-4" />} {full ? t("act.reportFull") : inReport ? t("act.inReport") : t("act.addReport")}
+        </button>
+      )}
+      {inReport && <a href="/report" className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-[13px] text-signal-ink underline-offset-4 hover:underline">{t("act.openReport", { n: draft.items.length })}</a>}
       {onCompare && (
         <button onClick={onCompare} aria-pressed={inCompare} className={clsx("btn-ghost h-10 px-4 text-[14px]", inCompare && "!border-signal !bg-signal/15")}>
           {inCompare ? <Check className="size-4" /> : <GitCompareArrows className="size-4" />} {inCompare ? t("act.inCompare") : t("act.compare")}

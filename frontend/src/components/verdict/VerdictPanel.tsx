@@ -7,7 +7,7 @@ import { BookOpen, Check, ThumbsDown, ThumbsUp } from "lucide-react";
 import { sendFeedback } from "@/lib/api";
 import { hasKey, useT, type Key } from "@/lib/i18n";
 import { ruleText, summarize } from "@/lib/ruleText";
-import type { NutritionFacts, ScanView, TriggeredRule } from "@/lib/types";
+import type { NutritionFacts, ScanView, TriggeredRule, RuleProfile } from "@/lib/types";
 import { ScrambleText } from "@/components/motion/ScrambleText";
 import { AtAGlance, ProductHeader, VerdictActions } from "./ProductInsights";
 import { STATUS_STYLE, StatusDot } from "./StatusBadge";
@@ -25,7 +25,7 @@ const NUTRIENTS: { key: keyof NutritionFacts; label: Key; unit: string; sub?: bo
 
 const TIER = { HIGH: "text-fail border-fail/40", MODERATE: "text-warn border-warn/40", LOW: "text-ink-dim border-line" } as const;
 
-export function VerdictPanel({ scan, inCompare = false, onCompare }: { scan: ScanView; inCompare?: boolean; onCompare?: () => void }) {
+export function VerdictPanel({ scan, rules, inCompare = false, onCompare }: { scan: ScanView; rules?: RuleProfile; inCompare?: boolean; onCompare?: () => void }) {
   const { t, lang } = useT();
   if (!scan.status) return null;
   const s = STATUS_STYLE[scan.status];
@@ -88,7 +88,7 @@ export function VerdictPanel({ scan, inCompare = false, onCompare }: { scan: Sca
           </div>
           <p className="text-[17px] leading-relaxed text-ink">{explanation}</p>
           {(scan.source === "NETWORK" || scan.source === "L1") && <Feedback scan={scan} />}
-          <VerdictActions scan={scan} explanation={explanation ?? ""} inCompare={inCompare} onCompare={onCompare} />
+          <VerdictActions scan={scan} rules={rules} explanation={explanation ?? ""} inCompare={inCompare} onCompare={onCompare} />
         </div>
       </div>
 

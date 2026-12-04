@@ -14,6 +14,7 @@ export interface EngineInput {
   allergens?: string[];
   traces?: string[];
   nova?: number | null;
+  nutriscore?: string | null;
   /** Open Food Facts ingredient analysis, e.g. en:non-vegan. */
   analysis?: string[];
 }
@@ -21,10 +22,10 @@ export interface EngineInput {
 const WARN_RATIO = 0.8;
 
 const DIET_TERMS: Record<string, string[]> = {
-  VEGAN: ["milk", "whey", "casein", "lactose", "butter", "cream", "cheese", "egg", "honey", "gelatin", "gelatine", "beef", "pork", "chicken", "fish", "anchovy", "e120", "carmine", "e441", "e542", "e904", "shellac", "mleko", "mleka", "surutka", "kazein", "laktoza", "maslac", "pavlaka", "sir", "jaja", "jaje", "med", "želatin", "zelatin", "meso", "svinjetina", "govedina", "piletina", "riba", "tuna"],
-  VEGETARIAN: ["gelatin", "gelatine", "beef", "pork", "chicken", "fish", "anchovy", "e120", "carmine", "e441", "e542", "rennet", "želatin", "zelatin", "meso", "svinjetina", "govedina", "piletina", "riba", "tuna", "sirište", "siriste"],
-  GLUTEN_FREE: ["wheat", "barley", "rye", "spelt", "gluten", "malt", "semolina", "triticale", "pšenica", "psenica", "pšenično", "psenicno", "raž", "ječam", "jecam", "spelta", "griz", "slad"],
-  LACTOSE_FREE: ["milk", "lactose", "whey", "cream", "butter", "cheese", "milk powder", "mleko", "mleka", "laktoza", "surutka", "pavlaka", "maslac", "sir", "mleko u prahu"],
+  VEGAN: ["milk", "whey", "casein", "lactose", "butter", "cream", "cheese", "egg", "honey", "gelatin", "gelatine", "beef", "pork", "chicken", "fish", "anchovy", "e120", "carmine", "e441", "e542", "e904", "shellac", "mleko", "mleka", "surutka", "kazein", "laktoza", "maslac", "pavlaka", "sir", "jaja", "jaje", "med", "želatin", "zelatin", "meso", "svinjetina", "govedina", "piletina", "riba", "tuna", "milch", "käse", "ei", "eier", "honig", "fleisch", "melk", "kaas", "honing", "vlees", "lait", "fromage", "miel", "viande", "latte", "formaggio", "miele", "carne", "leche", "queso", "huevo"],
+  VEGETARIAN: ["gelatin", "gelatine", "beef", "pork", "chicken", "fish", "anchovy", "e120", "carmine", "e441", "e542", "rennet", "želatin", "zelatin", "meso", "svinjetina", "govedina", "piletina", "riba", "tuna", "sirište", "siriste", "fleisch", "vlees", "viande", "gélatine", "carne", "gelatina"],
+  GLUTEN_FREE: ["wheat", "barley", "rye", "spelt", "gluten", "malt", "semolina", "triticale", "pšenica", "psenica", "pšenično", "psenicno", "raž", "ječam", "jecam", "spelta", "griz", "slad", "weizen", "dinkel", "roggen", "gerste", "tarwe", "rogge", "gerst", "blé", "seigle", "orge", "frumento", "segale", "orzo", "trigo", "centeno", "cebada"],
+  LACTOSE_FREE: ["milk", "lactose", "whey", "cream", "butter", "cheese", "milk powder", "mleko", "mleka", "laktoza", "surutka", "pavlaka", "maslac", "sir", "mleko u prahu", "milch", "laktose", "molke", "sahne", "melk", "lait", "lactosérum", "latte", "leche", "lactosa"],
 };
 const DIET_ALLERGENS: Record<string, string[]> = {
   VEGAN: ["milk", "eggs", "fish", "crustaceans", "molluscs"],
@@ -38,31 +39,31 @@ const DIET_ALLERGENS: Record<string, string[]> = {
  * without diacritics, because labels are read by OCR. Whole-word matches.
  */
 const AVOID_TERMS: Record<string, string[]> = {
-  spicy: ["chili", "chilli", "čili", "cili", "ljuta paprika", "ljute paprike", "ljuta", "ljuti", "ljuto", "ljute papričice", "papričica", "papricica", "feferon", "feferoni", "kajenski biber", "kajenska paprika", "cayenne", "jalapeño", "jalapeno", "habanero", "kapsaicin", "capsaicin", "tabasco", "sriracha", "harissa", "wasabi", "hot pepper", "hot sauce", "ljuti sos", "aleva paprika ljuta", "peperoncino"],
-  pork: ["pork", "svinjetina", "svinjsko", "svinjska", "svinjski", "svinjske", "svinjsko meso", "svinjska mast", "mast svinjska", "slanina", "bacon", "ham", "šunka", "sunka", "lard", "gelatin", "gelatine", "želatin", "zelatin", "želatina", "zelatina", "e441", "prosciutto", "pršut", "prsut", "čvarci", "cvarci"],
-  alcohol: ["alcohol", "alkohol", "etanol", "ethanol", "rum", "vino", "wine", "pivo", "beer", "liker", "liqueur", "rakija", "brandy", "konjak", "cognac", "whisky", "viski", "vodka", "votka", "e1510"],
-  caffeine: ["caffeine", "kofein", "coffee", "kafa", "kava", "guarana", "mate", "taurin", "taurine", "energy drink", "zeleni čaj", "green tea", "kola orah", "cola nut"],
-  sweeteners: ["aspartam", "aspartame", "acesulfam", "acesulfame", "acesulfam k", "saharin", "saccharin", "sukraloza", "sucralose", "ciklamat", "cyclamate", "steviol", "stevia", "stevija", "sorbitol", "maltitol", "ksilitol", "xylitol", "eritritol", "erythritol", "zaslađivač", "zasladjivac", "zaslađivači", "sweetener", "sweeteners", "e420", "e421", "e950", "e951", "e952", "e953", "e954", "e955", "e960", "e961", "e962", "e965", "e966", "e967", "e968"],
-  "palm-oil": ["palm oil", "palmino ulje", "palmina mast", "palmina masnoća", "palm fat", "palmino", "palmina", "palm kernel", "palmitinsko", "biljna mast (palma)", "palma"],
-  msg: ["mononatrijum glutamat", "mononatrijum-glutamat", "natrijum glutamat", "monosodium glutamate", "msg", "glutamat", "glutamate", "e621", "e620", "e622", "e623", "e624", "e625", "pojačivač ukusa", "pojacivac ukusa", "flavour enhancer", "flavor enhancer"],
+  spicy: ["chili", "chilli", "čili", "cili", "ljuta paprika", "ljute paprike", "ljuta", "ljuti", "ljuto", "ljute papričice", "papričica", "papricica", "feferon", "feferoni", "kajenski biber", "kajenska paprika", "cayenne", "jalapeño", "jalapeno", "habanero", "kapsaicin", "capsaicin", "tabasco", "sriracha", "harissa", "wasabi", "hot pepper", "hot sauce", "ljuti sos", "aleva paprika ljuta", "peperoncino", "scharf", "chilischoten", "peperoni", "pikant", "cayennepfeffer", "sambal", "piment", "piment fort", "piccante", "peperoncini", "picante", "guindilla", "chipotle"],
+  pork: ["pork", "svinjetina", "svinjsko", "svinjska", "svinjski", "svinjske", "svinjsko meso", "svinjska mast", "mast svinjska", "slanina", "bacon", "ham", "šunka", "sunka", "lard", "gelatin", "gelatine", "želatin", "zelatin", "želatina", "zelatina", "e441", "prosciutto", "pršut", "prsut", "čvarci", "cvarci", "schwein", "schweinefleisch", "schweinespeck", "speck", "schinken", "schmalz", "varken", "varkensvlees", "spek", "reuzel", "porc", "jambon", "saindoux", "maiale", "suino", "pancetta", "strutto", "cerdo", "jamón", "manteca de cerdo", "tocino", "gélatine", "gelatina"],
+  alcohol: ["alcohol", "alkohol", "etanol", "ethanol", "rum", "vino", "wine", "pivo", "beer", "liker", "liqueur", "rakija", "brandy", "konjak", "cognac", "whisky", "viski", "vodka", "votka", "e1510", "wein", "bier", "likör", "alcool", "vin", "bière", "birra", "liquore", "cerveza", "licor", "ron"],
+  caffeine: ["caffeine", "kofein", "coffee", "kafa", "kava", "guarana", "mate", "taurin", "taurine", "energy drink", "zeleni čaj", "green tea", "kola orah", "cola nut", "koffein", "kaffee", "cafeïne", "koffie", "caféine", "café", "caffeina", "caffè", "cafeína"],
+  sweeteners: ["aspartam", "aspartame", "acesulfam", "acesulfame", "acesulfam k", "saharin", "saccharin", "sukraloza", "sucralose", "ciklamat", "cyclamate", "steviol", "stevia", "stevija", "sorbitol", "maltitol", "ksilitol", "xylitol", "eritritol", "erythritol", "zaslađivač", "zasladjivac", "zaslađivači", "sweetener", "sweeteners", "e420", "e421", "e950", "e951", "e952", "e953", "e954", "e955", "e960", "e961", "e962", "e965", "e966", "e967", "e968", "süßstoff", "süßstoffe", "zoetstof", "zoetstoffen", "édulcorant", "édulcorants", "dolcificante", "dolcificanti", "edulcorante", "edulcorantes", "sucralosa", "aspartamo"],
+  "palm-oil": ["palm oil", "palmino ulje", "palmina mast", "palmina masnoća", "palm fat", "palmino", "palmina", "palm kernel", "palmitinsko", "biljna mast (palma)", "palma", "palmöl", "palmfett", "palmkernöl", "palmolie", "palmvet", "huile de palme", "graisse de palme", "olio di palma", "grasso di palma", "aceite de palma", "grasa de palma"],
+  msg: ["mononatrijum glutamat", "mononatrijum-glutamat", "natrijum glutamat", "monosodium glutamate", "msg", "glutamat", "glutamate", "e621", "e620", "e622", "e623", "e624", "e625", "pojačivač ukusa", "pojacivac ukusa", "flavour enhancer", "flavor enhancer", "mononatriumglutamat", "geschmacksverstärker", "smaakversterker", "glutamate monosodique", "exhausteur de goût", "glutammato monosodico", "esaltatore di sapidità", "glutamato monosódico", "potenciador del sabor"],
 };
 
 /** Keyword fallback when a label has no structured allergen list (photo / manual). */
 const ALLERGEN_TERMS: Record<string, string[]> = {
-  gluten: ["wheat", "barley", "rye", "spelt", "gluten", "kamut", "semolina", "pšenica", "psenica", "pšenično", "psenicno", "pšenični", "raž", "raz", "ražano", "ječam", "jecam", "ječmeni", "spelta", "pir", "ovas", "zob", "griz", "durum"],
-  milk: ["milk", "lactose", "whey", "casein", "butter", "cream", "cheese", "yoghurt", "yogurt", "mleko", "mlijeko", "mlečni", "mlecni", "mleka", "laktoza", "surutka", "kazein", "maslac", "pavlaka", "vrhnje", "sir", "jogurt", "mileram", "mlečna mast"],
-  eggs: ["egg", "eggs", "albumin", "jaja", "jaje", "jaja u prahu", "jajni", "belance", "žumance", "zumance"],
-  nuts: ["almond", "almonds", "hazelnut", "hazelnuts", "walnut", "walnuts", "cashew", "cashews", "pecan", "pistachio", "macadamia", "lešnik", "lesnik", "lešnici", "lesnici", "badem", "bademi", "orah", "orasi", "indijski orah", "pistać", "pistac", "makadamija"],
-  peanuts: ["peanut", "peanuts", "groundnut", "kikiriki"],
-  soybeans: ["soy", "soya", "soybean", "soybeans", "soja", "soje", "sojin", "sojino", "sojina", "sojinog"],
-  fish: ["fish", "anchovy", "tuna", "salmon", "cod", "riba", "ribe", "ribu", "riblje", "riblji", "tuna", "tune", "tunjevina", "losos", "sardina", "sardine", "bakalar", "inćun", "incun"],
-  crustaceans: ["shrimp", "prawn", "prawns", "crab", "lobster", "crustacean", "rakovi", "rak", "škampi", "skampi", "kozice", "jastog"],
-  molluscs: ["mussel", "mussels", "oyster", "squid", "clam", "octopus", "mollusc", "školjke", "skoljke", "dagnje", "lignje", "hobotnica", "mekušci", "mekusci"],
-  "sesame-seeds": ["sesame", "susam", "susama", "tahini"],
-  celery: ["celery", "celer", "celera"],
-  mustard: ["mustard", "slačica", "slacica", "senf", "gorušica", "gorusica"],
-  lupin: ["lupin", "lupina", "vučji bob", "vucji bob"],
-  "sulphur-dioxide-and-sulphites": ["sulphite", "sulphites", "sulfite", "sulfites", "sulphur dioxide", "e220", "e221", "e222", "e223", "e224", "e226", "e227", "e228", "sulfit", "sulfiti", "sumpor dioksid", "sumpor-dioksid"],
+  gluten: ["wheat", "barley", "rye", "spelt", "gluten", "kamut", "semolina", "pšenica", "psenica", "pšenično", "psenicno", "pšenični", "raž", "raz", "ražano", "ječam", "jecam", "ječmeni", "spelta", "pir", "ovas", "zob", "griz", "durum", "weizen", "weizenmehl", "dinkel", "roggen", "gerste", "hafer", "tarwe", "tarwebloem", "rogge", "gerst", "haver", "blé", "farine de blé", "seigle", "orge", "avoine", "épeautre", "frumento", "farina di frumento", "grano", "segale", "orzo", "avena", "farro", "trigo", "harina de trigo", "centeno", "cebada", "avena"],
+  milk: ["milk", "lactose", "whey", "casein", "butter", "cream", "cheese", "yoghurt", "yogurt", "mleko", "mlijeko", "mlečni", "mlecni", "mleka", "laktoza", "surutka", "kazein", "maslac", "pavlaka", "vrhnje", "sir", "jogurt", "mileram", "mlečna mast", "milch", "milchpulver", "magermilch", "sahne", "käse", "molke", "joghurt", "melk", "melkpoeder", "room", "boter", "kaas", "wei", "lait", "crème", "beurre", "fromage", "lactosérum", "latte", "panna", "burro", "formaggio", "siero di latte", "leche", "nata", "mantequilla", "queso", "suero de leche", "lactosa", "laktose"],
+  eggs: ["egg", "eggs", "albumin", "jaja", "jaje", "jaja u prahu", "jajni", "belance", "žumance", "zumance", "ei", "eier", "eigelb", "vollei", "eieren", "œuf", "oeuf", "œufs", "oeufs", "uovo", "uova", "huevo", "huevos"],
+  nuts: ["almond", "almonds", "hazelnut", "hazelnuts", "walnut", "walnuts", "cashew", "cashews", "pecan", "pistachio", "macadamia", "lešnik", "lesnik", "lešnici", "lesnici", "badem", "bademi", "orah", "orasi", "indijski orah", "pistać", "pistac", "makadamija", "haselnüsse", "haselnuss", "mandeln", "mandel", "walnüsse", "cashewkerne", "hazelnoten", "hazelnoot", "amandelen", "walnoten", "noisettes", "noisette", "amandes", "noix", "nocciole", "mandorle", "noci", "avellanas", "almendras", "nueces"],
+  peanuts: ["peanut", "peanuts", "groundnut", "kikiriki", "erdnüsse", "erdnuss", "pinda", "pinda's", "pindas", "arachides", "arachide", "cacahuètes", "arachidi", "cacahuetes", "cacahuete"],
+  soybeans: ["soy", "soya", "soybean", "soybeans", "soja", "soje", "sojin", "sojino", "sojina", "sojinog", "sojalecithin", "sojalecithine", "soia", "lecitina di soia", "lecitina de soja", "lécithine de soja"],
+  fish: ["fish", "anchovy", "tuna", "salmon", "cod", "riba", "ribe", "ribu", "riblje", "riblji", "tuna", "tune", "tunjevina", "losos", "sardina", "sardine", "bakalar", "inćun", "incun", "fisch", "thunfisch", "lachs", "vis", "tonijn", "zalm", "poisson", "thon", "saumon", "pesce", "tonno", "salmone", "pescado", "atún", "salmón"],
+  crustaceans: ["shrimp", "prawn", "prawns", "crab", "lobster", "crustacean", "rakovi", "rak", "škampi", "skampi", "kozice", "jastog", "krebstiere", "garnelen", "schaaldieren", "garnalen", "crustacés", "crevettes", "crostacei", "gamberi", "crustáceos", "gambas"],
+  molluscs: ["mussel", "mussels", "oyster", "squid", "clam", "octopus", "mollusc", "školjke", "skoljke", "dagnje", "lignje", "hobotnica", "mekušci", "mekusci", "weichtiere", "weekdieren", "mollusques", "molluschi", "moluscos"],
+  "sesame-seeds": ["sesame", "susam", "susama", "tahini", "sesam", "sésame", "sesamo", "sésamo"],
+  celery: ["celery", "celer", "celera", "sellerie", "selderij", "céleri", "sedano", "apio"],
+  mustard: ["mustard", "slačica", "slacica", "senf", "gorušica", "gorusica", "mosterd", "moutarde", "senape", "mostaza"],
+  lupin: ["lupin", "lupina", "vučji bob", "vucji bob", "lupine", "lupinen", "lupino", "altramuz"],
+  "sulphur-dioxide-and-sulphites": ["sulphite", "sulphites", "sulfite", "sulfites", "sulphur dioxide", "e220", "e221", "e222", "e223", "e224", "e226", "e227", "e228", "sulfit", "sulfiti", "sumpor dioksid", "sumpor-dioksid", "schwefeldioxid", "sulfiet", "sulfieten", "anhydride sulfureux", "solfiti", "anidride solforosa", "sulfitos"],
 };
 
 const label = (id: string) => ALLERGENS.find((a) => a.id === id)?.label ?? id;
@@ -99,6 +100,11 @@ export function evaluate(rules: RuleProfile, input: EngineInput) {
     const flagged = (tag === "VEGAN" && analysis.has("en:non-vegan")) || (tag === "VEGETARIAN" && analysis.has("en:non-vegetarian"));
     const why = term ?? (allergen ? label(allergen).toLowerCase() : flagged ? "animal-derived" : null);
     if (why) fired.push({ ruleId: `DIETARY_${tag}`, severity: "FAIL", message: `Not compatible with ${tag.replace("_", " ").toLowerCase()}: contains ${why}`, actual: why, threshold: tag });
+  }
+
+  if (rules.maxNutriScore && input.nutriscore && /^[a-e]$/.test(input.nutriscore)) {
+    const over = input.nutriscore.charCodeAt(0) - rules.maxNutriScore.charCodeAt(0);
+    if (over > 0) fired.push({ ruleId: "NUTRI_SCORE", severity: over === 1 ? "WARN" : "FAIL", message: `Nutri-Score ${input.nutriscore.toUpperCase()} is below your minimum ${rules.maxNutriScore.toUpperCase()}`, actual: input.nutriscore.toUpperCase(), threshold: rules.maxNutriScore.toUpperCase() });
   }
 
   if (rules.avoidUltraProcessed && input.nova === 4) {

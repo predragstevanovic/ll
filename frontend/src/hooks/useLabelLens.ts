@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { analyzeLabel, apiConfigured, confirmScan } from "@/lib/api";
+import { getCountry } from "@/lib/country";
+import { aiEnabled, analyzeLabel, confirmScan, markAiOff } from "@/lib/api";
 import { barcodeFromImage } from "@/lib/barcode";
 import { clientOnlyHits, worst } from "@/lib/engine";
 import { prepareImage } from "@/lib/image";
@@ -29,6 +30,8 @@ const MAX_COMPARE = 3;
  *  - label photo without a barcode      → backend vision model (when configured)
  */
 export function useLabelLens() {
+  const [aiReady, setAiReady] = useState(false);
+  useEffect(() => { void aiEnabled().then(setAiReady); }, []);
   const [rules, setRulesState] = useState<RuleProfile>(() => withVersion(DEFAULT_RULES));
   const [phase, setPhase] = useState<Phase>("idle");
   const [scan, setScan] = useState<ScanView | null>(null);
@@ -72,7 +75,7 @@ export function useLabelLens() {
   const loadCandidates = useCallback((product: OffProduct) => {
     const key = product.code;
     setCandidates({ for: key, items: [], loading: true });
-    searchCategory(product)
+    searchCategory(product, undefined, getCountry().off)
       .then((items) => setCandidates((c) => (c?.for === key ? { for: key, items, loading: false } : c)))
       .catch(() => setCandidates((c) => (c?.for === key ? { ...c, loading: false, failed: true } : c)));
   }, []);
@@ -122,7 +125,7 @@ export function useLabelLens() {
       const code = await barcodeFromImage(file);
       if (code && validBarcode(code) && !question.trim()) return scanBarcode(code);
 
-      if (!apiConfigured) {
+      if (!(await aiEnabled())) {
         // No barcode and no AI reader: read the label text on the device instead.
         setOcrRequest({ id: Date.now(), file });
         setPhase("idle");
@@ -152,6 +155,14 @@ export function useLabelLens() {
       }
     } catch (e) {
       if ((e as Error).name === "AbortError") return;
+      if (e instanceof ApiError && e.code === "AI_UNAVAILABLE") {
+        // Backend is up but has no AI key: fall back to reading the label on the device.
+        markAiOff();
+        setAiReady(false);
+        setOcrRequest({ id: Date.now(), file });
+        setPhase("idle");
+        return;
+      }
       setError(e instanceof ApiError ? e : new ApiError("CLIENT", (e as Error).message || "Could not read that image", 0));
       setPhase("error");
     }
@@ -232,7 +243,7 @@ export function useLabelLens() {
   return {
     rules, setRules, phase, scan, error, recent, upload, alternatives, compare,
     ocrRequest, clearOcr: () => setOcrRequest(null),
-    scanFile, scanBarcode, submitManual, confirm, runDemo, openRecent, openProduct, toggleCompare, reset, apiConfigured,
+    scanFile, scanBarcode, submitManual, confirm, runDemo, openRecent, openProduct, toggleCompare, reset, apiConfigured: aiReady,
   };
 }
 

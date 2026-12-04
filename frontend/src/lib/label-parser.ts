@@ -10,34 +10,44 @@ import type { NutritionFacts } from "./types";
  * the first amount that follows, before the next nutrient name. The first
  * column after a name is per 100 g on EU labels, so the first hit wins.
  *
- * Understands Serbian/Croatian/Bosnian and English names (with or without
- * diacritics, OCR often drops them), plus common CZ/RO/DE words on
- * multilingual packs.
+ * Understands the EU nutrition table in Serbian/Croatian/Bosnian, English,
+ * German, Dutch, French, Italian, Spanish, Portuguese, Polish, Czech,
+ * Hungarian, Romanian and Slovenian (with or without diacritics, OCR often
+ * drops them), and the US/Canada "Nutrition Facts" panel: values per serving
+ * are converted to per 100 g using the serving size, sodium becomes salt.
  */
 export interface ParsedLabel {
   nutrition: Partial<Record<keyof NutritionFacts, number>>;
   ingredients: string;
   found: number;
+  /** "serving" when a US-style panel had no gram serving size to convert from. */
+  basis: "100g" | "serving";
+  /** US panel detected (values were per serving). */
+  usPanel: boolean;
 }
 
 type Field = keyof NutritionFacts;
 
-const NAMES: { field: Field; re: string }[] = [
-  { field: "saturatedFatG", re: "zasicen\\w*|zasicenje|saturat\\w*|nasycen\\w*|gesattigt\\w*|of which saturates" },
-  { field: "sugarG", re: "secer\\w*|sugars?|cukr\\w*|zahar\\w*|zucker" },
-  { field: "carbohydrateG", re: "ugljen\\w* hidrat\\w*|ugljikohidrat\\w*|ugljeni|carbohydrat\\w*|sacharid\\w*|glucide|kohlenhydrat\\w*" },
-  { field: "fiberG", re: "vlakn\\w*|fibre|fiber|vlaknin\\w*|ballaststoff\\w*|fibre alimentare" },
-  { field: "proteinG", re: "protein\\w*|belancevin\\w*|bjelancevin\\w*|bilkovin\\w*|eiweiss" },
-  { field: "saltG", re: "salt|so|sol|soli|sul|sare|salz" },
-  { field: "fatG", re: "masti|mast|masnoc\\w*|fat|fats|tuky|grasimi|fett" },
+const NAMES: { field: Field | "sodium"; re: string }[] = [
+  { field: "saturatedFatG", re: "zasicen\\w*|zasicenje|saturat\\w*|satures|saturi|saturadas|saturados|nasycen\\w*|nasycone|gesattigte\\w*|verzadigd\\w*|telitett\\w*|nasicene|saturate|of which saturates" },
+  { field: "sugarG", re: "secer\\w*|sugars?|cukr\\w*|zahar\\w*|zucker|suikers?|sucres?|zuccheri|azucares|acucares|cukrok|sladkorji" },
+  { field: "carbohydrateG", re: "ugljen\\w* hidrat\\w*|ugljikohidrat\\w*|ugljeni|carbohydrat\\w*|sacharid\\w*|glucides?|kohlenhydrat\\w*|koolhydrat\\w*|carboidrati|hidratos de carbono|weglowodany|szenhidrat\\w*|ogljikovi hidrati|hidrati" },
+  { field: "fiberG", re: "vlakn\\w*|fibre|fiber|vlaknin\\w*|ballaststoff\\w*|voedingsvezel\\w*|vezels?|fibres alimentaires|fibra|fibras|blonnik|rost|fibre alimentare|dietary fiber" },
+  { field: "proteinG", re: "protein\\w*|belancevin\\w*|bjelancevin\\w*|beljakovine|bilkovin\\w*|eiwei\\w*|eiwit\\w*|bialko|feherje|proteines" },
+  { field: "saltG", re: "salt|so|sol|soli|sul|sare|salz|zout|sel|sale|sal|so\\b" },
+  { field: "sodium", re: "sodium|natrium|sodio" },
+  { field: "fatG", re: "masti|mast|masnoc\\w*|fat|fats|total fat|tuky|grasimi|fett|vet|vetten|matieres grasses|grassi|grasas|lipidos|gorduras|tluszcz|zsir|mascobe|mascoba" },
 ];
 const NAME_RE = new RegExp(`(?<![a-z])(${NAMES.map((n) => `(?<${n.field}>${n.re})`).join("|")})(?![a-z])`, "g");
 
 /** Per-character normalisation that keeps string length, so indexes stay aligned. */
+/** Letters that NFD doesn't decompose, mapped to one ASCII letter (length kept). */
+const SPECIAL: Record<string, string> = { "đ": "d", "ł": "l", "ß": "s", "ø": "o", "æ": "a", "œ": "o", "ı": "i" };
+
 function normalise(raw: string): string {
   let out = "";
   for (const ch of raw.toLowerCase()) {
-    const base = ch === "đ" ? "d" : ch.normalize("NFD").replace(/[̀-ͯ]/g, "");
+    const base = SPECIAL[ch] ?? ch.normalize("NFD").replace(/[̀-ͯ]/g, "");
     out += base.length === 1 ? base : base.length ? base[0] : " ";
   }
   return out
@@ -50,7 +60,7 @@ function normalise(raw: string): string {
 
 const AMOUNT = /(<\s*)?(\d{1,4}(?:\.\d{1,3})?)\s*(mg|µg|ug|g)?(?![\d.%])/;
 
-function amountIn(window: string, field: Field): number | null {
+function amountIn(window: string, field: Field | "sodium"): number | null {
   const m = window.match(AMOUNT);
   if (!m) return null;
   if (m[3] === "µg" || m[3] === "ug") return null; // vitamins/minerals, never a macro
@@ -73,32 +83,49 @@ export function parseLabel(raw: string): ParsedLabel {
   if (span) s = s.slice(0, span[0]) + " ".repeat(span[1] - span[0]) + s.slice(span[1]);
 
   const nutrition: ParsedLabel["nutrition"] = {};
+  let sodium: number | null = null;
+  const usPanel = /nutrition facts|serving size|daily value|valeur quotidienne/.test(s);
 
-  const kcal = s.match(/(\d{1,4}(?:\.\d{1,2})?)\s*kcal/);
+  const kcal = s.match(/(\d{1,4}(?:\.\d{1,2})?)\s*kcal/) ?? (usPanel ? s.match(/calories\D{0,12}?(\d{1,4})(?![\d.%])/) : null);
   const kj = s.match(/(\d{2,5}(?:\.\d{1,2})?)\s*kj/);
   if (kcal) nutrition.energyKcal = parseFloat(kcal[1]);
   else if (kj) nutrition.energyKcal = Math.round(parseFloat(kj[1]) / 4.184);
 
-  const hits = [...s.matchAll(NAME_RE)].map((m) => ({
-    field: (Object.entries(m.groups ?? {}).find(([, v]) => v)?.[0] ?? "") as Field,
+  const all = [...s.matchAll(NAME_RE)].map((m) => ({
+    field: (Object.entries(m.groups ?? {}).find(([, v]) => v)?.[0] ?? "") as Field | "sodium",
     start: m.index ?? 0,
     end: (m.index ?? 0) + m[0].length,
   }));
 
+  // "Saturated Fat" / "zasićene masti": that fat word is part of the saturates row name, not a row.
+  const hits = all.filter((h) => !(h.field === "fatG" && /(saturat|zasic|nasycen|satur)\w*\W{0,3}$/.test(s.slice(Math.max(0, h.start - 14), h.start))));
+
   for (let i = 0; i < hits.length; i++) {
     const h = hits[i];
-    if (!h.field || nutrition[h.field] != null) continue;
-    // "saturated fat" / "zasićene masti": the fat word belongs to the saturates row.
-    if (h.field === "fatG" && /(saturat|zasic|nasycen)\w*\W{0,3}$/.test(s.slice(Math.max(0, h.start - 14), h.start))) continue;
-    // "Salt equivalent" style words are fine; a lone "so"/"sol" deep inside prose is not a row name.
+    if (!h.field || (h.field === "sodium" ? sodium != null : nutrition[h.field] != null)) continue;
     const next = hits.slice(i + 1).find((x) => x.field && x.field !== h.field);
     const stop = Math.min(next ? next.start : s.length, h.end + 90);
-    const v = amountIn(s.slice(h.end, stop).replace(/\d+(\.\d+)?\s*kj|\d+(\.\d+)?\s*kcal/g, " "), h.field);
-    if (v != null) nutrition[h.field] = v;
+    const v = amountIn(s.slice(h.end, stop).replace(/\d+(\.\d+)?\s*kj|\d+(\.\d+)?\s*kcal/g, " "), h.field as Field | "sodium");
+    if (v == null) continue;
+    if (h.field === "sodium") sodium = v;
+    else nutrition[h.field] = v;
+  }
+
+  // Salt = sodium × 2.5 (EU Regulation 1169/2011, Annex I); US panels list only sodium.
+  if (nutrition.saltG == null && sodium != null) nutrition.saltG = Math.round(sodium * 2.5 * 100) / 100;
+
+  let basis: ParsedLabel["basis"] = "100g";
+  if (usPanel) {
+    const serving = s.match(/serving size[^(\n]{0,40}\((\d{1,4}(?:\.\d)?)\s*(g|ml)\)/) ?? s.match(/serving size\D{0,20}?(\d{1,4}(?:\.\d)?)\s*(g|ml)\b/);
+    const grams = serving ? parseFloat(serving[1]) : NaN;
+    if (grams > 0) {
+      const f = 100 / grams;
+      for (const k of Object.keys(nutrition) as Field[]) nutrition[k] = Math.round(nutrition[k]! * f * 10) / 10;
+    } else basis = "serving";
   }
 
   sanitize(nutrition);
-  return { nutrition, ingredients, found: Object.keys(nutrition).length };
+  return { nutrition, ingredients, found: Object.keys(nutrition).length, basis, usPanel };
 }
 
 /** Physical consistency checks that repair typical OCR slips. Mutates and returns `n`. */
@@ -137,15 +164,15 @@ function energyCheck(n: ParsedLabel["nutrition"]) {
   if (best !== base && bestErr / kcal < 0.15) for (const k of macros) n[k] = Math.round(best[k] * 100) / 100;
 }
 
-const INGREDIENTS_START = /(ingredients|sastojci|sastav|sestavine|zutaten|slozeni)\s*[:\-–]?\s*/i;
-const INGREDIENTS_END = /\b(nutrition|hranljiv|hranjiv|nutritiv|prosecn|prosječn|prosečn|average|čuvati|cuvati|uslov|store|best before|najbolje|upotrebiti|rok|neto|net |proizvo|uvoznik|zemlja porekla|alergen|may contain|može sadržati|moze sadrzati|mogu[cć]e prisustvo)/i;
+const INGREDIENTS_START = /(ingredients|sastojci|sastav|sestavine|zutaten|ingredi[eë]nten|ingr[ée]dients|ingredienti|ingredientes|sk[łl]adniki|slo[zž]en[ií]|[öo]sszetev[őo]k|ingrediente|i[çc]indekiler)\s*[:\-–]?\s*/i;
+const INGREDIENTS_END = /\b(n[äa]hrwert|voedingswaarde|valeurs? nutritionnelles?|valori nutrizionali|informaci[oó]n nutricional|warto[śs][ćc] od[żz]ywcza|kann spuren|kan sporen|peut contenir|pu[òo] contenere|puede contener|mindestens haltbar|ten minste houdbaar|[àa] consommer|da consumarsi|consumir preferentemente|nutrition|hranljiv|hranjiv|nutritiv|prosecn|prosječn|prosečn|average|čuvati|cuvati|uslov|store|best before|najbolje|upotrebiti|rok|neto|net |proizvo|uvoznik|zemlja porekla|alergen|may contain|može sadržati|moze sadrzati|mogu[cć]e prisustvo)/i;
 
 function ingredientSpan(s: string): [number, number] | null {
-  const m = s.match(/(ingredients|sastojci|sastav|zutaten|slozeni)\s*[:\-–]/);
+  const m = s.match(/(ingredients|sastojci|sastav|zutaten|ingredienten|ingredienti|ingredientes|skladniki|slozeni|osszetevok|ingrediente|icindekiler)\s*[:\-–]/);
   if (!m || m.index == null) return null;
   const from = m.index;
   const rest = s.slice(from + m[0].length);
-  const end = rest.search(/(nutrition|hranljiv|hranjiv|nutritiv|prosecn|average|cuvati|uslov|store|best before|najbolje|upotrebiti|alergen|energ)/);
+  const end = rest.search(/(nutrition|hranljiv|hranjiv|nutritiv|prosecn|average|cuvati|uslov|store|best before|najbolje|upotrebiti|alergen|energ|nahrwert|voedingswaarde|valeur|valori|informacion nutricional|wartosc|brennwert|kann spuren|kan sporen|peut contenir|calories|serving size)/);
   return [from, from + m[0].length + (end > 0 ? end : Math.min(rest.length, 500))];
 }
 

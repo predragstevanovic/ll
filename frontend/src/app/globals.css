@@ -414,3 +414,20 @@ html.theme-fade *::after {
     filter: none;
   }
 }
+
+/* ───────────── Print (reports) ───────────── */
+@media print {
+  @page { size: A4; margin: 14mm 12mm; }
+  html, body { background: #fff !important; color: #000 !important; }
+  .grain, [data-scroll-progress] { display: none !important; }
+  .report-paper { box-shadow: none !important; }
+  .report-paper .text-pass { color: #047857 !important; }
+  .report-paper .text-warn { color: #b45309 !important; }
+  .report-paper .text-fail { color: #b91c1c !important; }
+  .report-paper .text-ink, .report-paper .text-ink-dim { color: #111 !important; }
+  .report-paper .text-ink-faint { color: #555 !important; }
+  .report-paper .border-line { border-color: rgb(0 0 0 / 0.15) !important; }
+  .report-paper .bg-canvas { background: #fff !important; }
+  .report-paper .text-signal-ink { color: #3f6200 !important; }
+  tr, .break-inside-avoid { break-inside: avoid; }
+}

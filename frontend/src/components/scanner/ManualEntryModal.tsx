@@ -5,6 +5,7 @@ import clsx from "clsx";
 import { Camera, Check, Loader2, PenLine, TriangleAlert } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import type { ManualEntry } from "@/lib/manual";
+import { getCountry } from "@/lib/country";
 import { readLabel } from "@/lib/ocr";
 import type { NutritionFacts } from "@/lib/types";
 import { Sheet } from "./Sheet";
@@ -30,7 +31,7 @@ const parse = (v: string) => {
 type Ocr =
   | { state: "idle" }
   | { state: "reading"; progress: number; preview: string }
-  | { state: "done"; found: number; preview: string; text: string }
+  | { state: "done"; found: number; preview: string; text: string; basis: "100g" | "serving"; us: boolean }
   | { state: "failed"; preview: string; text?: string };
 
 /**
@@ -61,7 +62,7 @@ export function ManualEntryModal({ open, photo, onClose, onSubmit }: {
       setValues((old) => ({ ...old, ...next }));
       setFilled(new Set(Object.keys(next)));
       if (res.ingredients) setIngredients(res.ingredients);
-      setOcr(res.found > 0 ? { state: "done", found: res.found, preview, text: res.text } : { state: "failed", preview, text: res.text });
+      setOcr(res.found > 0 ? { state: "done", found: res.found, preview, text: res.text, basis: res.basis, us: res.usPanel } : { state: "failed", preview, text: res.text });
     } catch {
       setOcr({ state: "failed", preview });
     }
@@ -113,11 +114,14 @@ export function ManualEntryModal({ open, photo, onClose, onSubmit }: {
                 <div className="mt-2 h-1 overflow-hidden rounded-full bg-line">
                   <div className="h-full bg-signal transition-[width] duration-300" style={{ width: `${Math.max(4, ocr.progress * 100)}%` }} />
                 </div>
-                <p className="mt-1.5 text-[11px] text-ink-faint">{t("me.firstRun")}</p>
+                <p className="mt-1.5 text-[11px] text-ink-faint">{t("me.firstRun")} · {t("me.langs", { l: ["English", getCountry().name].join(" + ") })}</p>
               </>
             )}
             {ocr.state === "done" && (
-              <p className="flex items-start gap-2 text-[14px] text-ink"><Check className="mt-0.5 size-4 shrink-0 text-pass" /> {t("me.filled", { n: ocr.found })}</p>
+              <>
+                <p className="flex items-start gap-2 text-[14px] text-ink"><Check className="mt-0.5 size-4 shrink-0 text-pass" /> {t("me.filled", { n: ocr.found })}</p>
+                {ocr.us && <p className={clsx("mt-1.5 text-[12px] leading-snug", ocr.basis === "serving" ? "text-warn" : "text-ink-dim")}>{t(ocr.basis === "serving" ? "me.perServing" : "me.usPanel")}</p>}
+              </>
             )}
             {ocr.state === "failed" && (
               <p className="flex items-start gap-2 text-[13px] leading-relaxed text-ink"><TriangleAlert className="mt-0.5 size-4 shrink-0 text-warn" /> {t("me.none")}</p>

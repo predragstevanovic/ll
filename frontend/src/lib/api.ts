@@ -21,8 +21,8 @@ async function call<T>(path: string, init: RequestInit): Promise<T> {
 export function analyzeLabel(image: Blob, rules: RuleProfile, question: string, signal?: AbortSignal) {
   const form = new FormData();
   form.append("image", image, "label.jpg");
-  const { allergens: _a, avoidUltraProcessed: _u, maxFatPer100g: _f, avoid: _v, ...serverRules } = rules; // evaluated on the device
-  void _a; void _u; void _f; void _v;
+  const { allergens: _a, avoidUltraProcessed: _u, maxFatPer100g: _f, avoid: _v, maxNutriScore: _n, ...serverRules } = rules; // evaluated on the device
+  void _a; void _u; void _f; void _v; void _n;
   form.append("rules", new Blob([JSON.stringify(serverRules)], { type: "application/json" }));
   if (question.trim()) form.append("question", question.trim());
   return call<ScanResponse>("/api/v1/scans/analyze", {
@@ -51,4 +51,23 @@ export function sendFeedback(scanId: string, value: 1 | -1) {
 
 export function fetchTelemetry(signal?: AbortSignal) {
   return call<TelemetrySummary>("/api/v1/telemetry/summary", { signal });
+}
+
+let aiState: Promise<boolean> | null = null;
+
+/**
+ * Is the AI label reader usable? The backend can be up without an Anthropic
+ * key; then photos are read on the device (OCR) instead. Asked once per load.
+ */
+export function aiEnabled(): Promise<boolean> {
+  if (!apiConfigured) return Promise.resolve(false);
+  aiState ??= fetchTelemetry()
+    .then((s) => s.ai !== "DISABLED")
+    .catch(() => false);
+  return aiState;
+}
+
+/** The backend answered AI_UNAVAILABLE: stop sending photos to it this session. */
+export function markAiOff() {
+  aiState = Promise.resolve(false);
 }

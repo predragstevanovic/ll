@@ -28,6 +28,9 @@ public class TelemetryController {
                 "fast", props.ai().fastModel(),
                 "reasoning", props.ai().reasoningModel()));
         out.put("promptVersion", props.ai().promptVersion());
+        // Lets the web app decide between the AI label reader and on-device OCR.
+        String key = props.ai().apiKey();
+        out.put("ai", key != null && !key.isBlank() ? "ENABLED" : "DISABLED");
         out.put("counters", counters.snapshot());
         return out;
     }

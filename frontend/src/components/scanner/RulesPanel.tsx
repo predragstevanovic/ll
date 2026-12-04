@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useT, type Key } from "@/lib/i18n";
 import clsx from "clsx";
 import { Plus, X } from "lucide-react";
+import { COUNTRIES, setCountry, useCountry } from "@/lib/country";
 import { ALLERGENS, AVOID, DIETARY_TAGS, PRESETS, presetActive } from "@/lib/rules";
 import type { RuleProfile } from "@/lib/types";
 
@@ -16,6 +17,8 @@ const LIMITS = [
 export function RulesPanel({ rules, onChange }: { rules: RuleProfile; onChange: (r: RuleProfile) => void }) {
   const [draft, setDraft] = useState("");
   const { t } = useT();
+  const country = useCountry();
+  const guideline = PRESETS.find((p) => p.id === country.guideline);
 
   const addExclusion = () => {
     const v = draft.trim().toLowerCase();
@@ -33,6 +36,25 @@ export function RulesPanel({ rules, onChange }: { rules: RuleProfile; onChange: 
       </div>
 
       <div className="space-y-5 p-5">
+        <div>
+          <label className="flex items-center justify-between gap-3">
+            <span className="text-[14px] text-ink">{t("rp.country")}</span>
+            <select
+              value={country.code}
+              onChange={(e) => setCountry(e.target.value)}
+              className="h-9 max-w-[60%] rounded-full border border-line bg-canvas px-3 text-[13px] text-ink focus:border-signal focus:outline-none"
+            >
+              {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.flag} {c.name}</option>)}
+            </select>
+          </label>
+          <p className="mt-1.5 text-[12px] leading-snug text-ink-faint">{t("rp.countryHint")}</p>
+          {guideline && guideline.id !== "balanced" && !presetActive(guideline, rules) && (
+            <button onClick={() => onChange({ ...rules, ...guideline.patch })} className="mt-2 text-[13px] text-signal-ink underline-offset-4 hover:underline">
+              {t("rp.applyGuideline", { g: t(`preset.${guideline.id}` as Key) })} →
+            </button>
+          )}
+        </div>
+
         <div>
           <span className="mb-2 block text-[14px] text-ink">{t("rp.quick")}</span>
           <div className="flex flex-wrap gap-2">
@@ -103,6 +125,18 @@ export function RulesPanel({ rules, onChange }: { rules: RuleProfile; onChange: 
             />
           )}
         </div>
+
+        {rules.maxNutriScore && (
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[14px] text-ink">{t("rp.nutri", { g: rules.maxNutriScore.toUpperCase() })}</span>
+            <span className="flex items-center gap-1">
+              {(["a", "b", "c", "d"] as const).map((g) => (
+                <button key={g} onClick={() => onChange({ ...rules, maxNutriScore: g })} aria-pressed={rules.maxNutriScore === g} className={clsx("size-7 rounded-full border font-mono text-[12px] uppercase transition", rules.maxNutriScore === g ? "border-signal bg-signal text-carbon" : "border-line text-ink-dim hover:text-ink")}>{g}</button>
+              ))}
+              <button aria-label={t("rp.remove", { x: "Nutri-Score" })} onClick={() => onChange({ ...rules, maxNutriScore: null })} className="ml-1 text-ink-faint hover:text-ink"><X className="size-3.5" /></button>
+            </span>
+          </div>
+        )}
 
         <div>
           <span className="mb-2 block text-[14px] text-ink">{t("rp.avoid")}</span>

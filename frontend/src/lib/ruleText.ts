@@ -25,6 +25,7 @@ export function ruleText(r: TriggeredRule, t: T): string {
     return t("rule.diet", { d: hasKey(key) ? t(key).toLowerCase() : id.slice(8), x: r.actual });
   }
   if (id === "ULTRA_PROCESSED") return t("rule.upf");
+  if (id === "NUTRI_SCORE") return t("rule.nutri", { g: r.actual, m: r.threshold });
   if (id.startsWith("AVOID_")) {
     const key = `avoid.${id.slice(6)}`;
     return t("rule.avoid", { x: r.actual, c: hasKey(key) ? t(key).toLowerCase() : id.slice(6) });

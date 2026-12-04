@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import { ServiceWorker } from "@/components/ServiceWorker";
+import { ActionDock } from "@/components/app/ActionDock";
+import { AuthProvider } from "@/lib/auth";
 import { Interactions } from "@/components/fx/Interactions";
 import { ScrollProgress } from "@/components/fx/ScrollProgress";
 import { ThemeProvider } from "@/components/fx/ThemeProvider";
@@ -43,9 +45,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" suppressHydrationWarning className={`${display.variable} ${sans.variable} ${mono.variable} h-full antialiased`}>
       <body className="min-h-full">
         <ThemeProvider>
-          <ScrollProgress />
-          {children}
-          <Interactions />
+          <AuthProvider>
+            <ScrollProgress />
+            {children}
+            <ActionDock />
+            <Interactions />
+          </AuthProvider>
         </ThemeProvider>
         <div aria-hidden className="grain" />
         <ServiceWorker />
