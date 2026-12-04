@@ -89,7 +89,7 @@ export function LoginView() {
       </motion.div>
 
       {/* corners */}
-      <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-4 pt-4 md:px-6 md:pt-5">
+      <div className="absolute inset-x-0 top-0 z-30 flex items-center justify-between px-4 pt-4 md:px-6 md:pt-5">
         <Link href="/" aria-label={t("auth.back")} className="flex size-10 items-center justify-center rounded-full border border-line bg-[var(--glass)] text-ink-dim backdrop-blur-md transition hover:text-ink">
           <ArrowLeft className="size-4" />
         </Link>
