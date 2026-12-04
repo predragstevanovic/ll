@@ -1,5 +1,3 @@
-import { SpotlightCard } from "@/components/motion/SpotlightCard";
-import { FadeUp } from "@/components/motion/MaskedReveal";
 import { SectionHeader } from "./SectionHeader";
 
 const PHASES = [
@@ -31,21 +29,31 @@ const PHASES = [
 
 export function HarnessPhases() {
   return (
-    <section id="harness" className="mx-auto max-w-7xl px-5 py-24 md:px-8">
-      <SectionHeader index="04" label="HOW THE HARNESS WORKS" title={<>The model is a component,<br className="hidden md:block" /> not the decision-maker.</>}>
+    <section id="harness" className="mx-auto max-w-7xl px-5 py-28 md:px-8 md:py-36">
+      <SectionHeader index="04" label="How the harness works" title={<>The model is a component,<br className="hidden md:block" /> not the decision-maker.</>}>
         Every model call runs inside a deterministic control plane. These four phases run, in order, on every scan.
       </SectionHeader>
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-        {PHASES.map((p, i) => (
-          <FadeUp key={p.n} delay={i * 0.08}>
-            <SpotlightCard className="h-full p-6">
-              <div className="font-mono text-[44px] font-medium leading-none text-signal num">{p.n}</div>
-              <h3 className="mt-8 font-display text-xl font-bold tracking-[-0.02em] text-ink">{p.title}</h3>
-              <p className="mt-3 text-[14px] leading-relaxed text-ink-dim">{p.body}</p>
-              <p className="mt-6 border-t border-line pt-4 font-mono text-[11px] text-ink-faint">{p.meta}</p>
-            </SpotlightCard>
-          </FadeUp>
-        ))}
+
+      <div data-reveal className="relative">
+        {/* the pipeline line draws itself across the phases */}
+        <div aria-hidden className="absolute left-0 right-0 top-[22px] hidden h-px bg-line xl:block">
+          <div className="process-line h-full bg-signal" />
+        </div>
+        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+          {PHASES.map((p, i) => (
+            <div key={p.n} data-reveal style={{ "--d": `${i * 120}ms` } as React.CSSProperties}>
+              <div className="relative mb-6 hidden xl:block">
+                <span className="pulse-dot relative z-10 block size-[11px] translate-y-[17px] rounded-full border-2 border-canvas bg-signal" style={{ animationDelay: `${i * 0.6}s` }} />
+              </div>
+              <article className="spot spot-lift h-full p-7">
+                <div className="font-mono text-[44px] font-medium leading-none text-signal-ink num">{p.n}</div>
+                <h3 className="mt-8 font-display text-xl font-bold tracking-[-0.02em] text-ink">{p.title}</h3>
+                <p className="mt-3 text-[14px] leading-relaxed text-ink-dim">{p.body}</p>
+                <p className="mt-6 border-t border-line pt-4 font-mono text-[11px] text-ink-faint">{p.meta}</p>
+              </article>
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   );

@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import { ServiceWorker } from "@/components/ServiceWorker";
+import { Interactions } from "@/components/fx/Interactions";
+import { ScrollProgress } from "@/components/fx/ScrollProgress";
+import { ThemeProvider } from "@/components/fx/ThemeProvider";
 import "./globals.css";
 
 const display = Space_Grotesk({ variable: "--font-space-grotesk", subsets: ["latin"], weight: ["500", "700"] });
@@ -26,7 +29,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#08090b",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#eceef1" },
+    { media: "(prefers-color-scheme: dark)", color: "#08090b" },
+  ],
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -34,9 +40,14 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${display.variable} ${sans.variable} ${mono.variable} h-full antialiased`}>
+    <html lang="en" suppressHydrationWarning className={`${display.variable} ${sans.variable} ${mono.variable} h-full antialiased`}>
       <body className="min-h-full">
-        {children}
+        <ThemeProvider>
+          <ScrollProgress />
+          {children}
+          <Interactions />
+        </ThemeProvider>
+        <div aria-hidden className="grain" />
         <ServiceWorker />
       </body>
     </html>

@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Scan product labels. Deterministic rules, explained by AI.",
     start_url: "/",
     display: "standalone",
-    background_color: "#08090b",
-    theme_color: "#08090b",
+    background_color: "#eceef1",
+    theme_color: "#eceef1",
     orientation: "portrait",
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },

@@ -1,5 +1,5 @@
 import { LabelLensApp } from "@/components/LabelLensApp";
-import { KineticMarquee } from "@/components/motion/KineticMarquee";
+import { VelocityMarquee } from "@/components/motion/VelocityMarquee";
 import { HarnessPhases } from "@/components/sections/HarnessPhases";
 import { Hero } from "@/components/sections/Hero";
 import { SiteFooter } from "@/components/sections/SiteFooter";
@@ -11,7 +11,7 @@ export default function Home() {
       <SiteHeader />
       <main>
         <Hero />
-        <KineticMarquee />
+        <VelocityMarquee />
         <LabelLensApp />
         <HarnessPhases />
       </main>

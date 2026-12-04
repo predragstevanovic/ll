@@ -32,8 +32,8 @@ export function CaptureZone({ phase, upload, onFile, onDemo, apiConfigured }: {
         onDragLeave={() => setDragging(false)}
         onDrop={(e) => { e.preventDefault(); setDragging(false); take(e.dataTransfer.files); }}
         className={clsx(
-          "ticks relative flex aspect-[4/3] flex-col items-center justify-center overflow-hidden border bg-panel transition-colors md:aspect-[16/11]",
-          dragging ? "border-signal bg-signal/5" : "border-line",
+          "spot relative flex aspect-[4/3] flex-col items-center justify-center overflow-hidden transition-colors md:aspect-[16/11]",
+          dragging && "!border-signal bg-signal/5",
         )}
       >
         {/* viewfinder corners */}
@@ -41,7 +41,7 @@ export function CaptureZone({ phase, upload, onFile, onDemo, apiConfigured }: {
 
         {upload?.preview ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={upload.preview} alt="Uploaded label" className="absolute inset-0 h-full w-full object-contain p-10 opacity-60" />
+          <img src={upload.preview} alt="Uploaded label" className="absolute inset-0 h-full w-full object-contain p-10 opacity-50" />
         ) : null}
 
         {busy && (
@@ -54,7 +54,7 @@ export function CaptureZone({ phase, upload, onFile, onDemo, apiConfigured }: {
         <div className="relative z-10 flex flex-col items-center gap-5 px-6 text-center">
           {busy ? (
             <>
-              <Loader2 className="size-7 animate-spin text-signal" />
+              <Loader2 className="size-7 animate-spin text-signal-ink" />
               <p className="font-mono text-[12px] tracking-[0.14em] text-ink">
                 {phase === "preparing" ? "COMPRESSING · HASHING" : phase === "confirming" ? "LOCKING VERDICT" : "RUNNING HARNESS"}
                 <span className="animate-blink">_</span>
@@ -72,20 +72,20 @@ export function CaptureZone({ phase, upload, onFile, onDemo, apiConfigured }: {
                 <button
                   onClick={() => cameraRef.current?.click()}
                   disabled={!apiConfigured}
-                  className="inline-flex h-11 items-center gap-2 bg-signal px-5 font-medium text-canvas transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 md:hidden"
+                  className="btn-signal md:hidden"
                 >
                   <Camera className="size-4" /> Take photo
                 </button>
                 <button
                   onClick={() => fileRef.current?.click()}
                   disabled={!apiConfigured}
-                  className="inline-flex h-11 items-center gap-2 border border-line-strong px-5 font-medium text-ink transition hover:border-ink disabled:cursor-not-allowed disabled:opacity-40"
+                  className="btn-ghost"
                 >
                   <ImageUp className="size-4" /> Upload label
                 </button>
                 <button
                   onClick={onDemo}
-                  className="inline-flex h-11 items-center gap-2 px-4 font-mono text-[12px] tracking-[0.1em] text-ink-dim transition hover:text-signal"
+                  className="inline-flex h-12 items-center gap-2 rounded-full px-4 font-mono text-[12px] tracking-[0.1em] text-ink-dim transition hover:bg-signal/15 hover:text-ink"
                 >
                   <Sparkles className="size-4" /> TRY DEMO LABEL
                 </button>
@@ -110,7 +110,7 @@ export function CaptureZone({ phase, upload, onFile, onDemo, apiConfigured }: {
         <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { take(e.target.files); e.target.value = ""; }} />
       </div>
 
-      <label className="group flex items-center gap-3 border border-line bg-panel px-4 focus-within:border-line-strong">
+      <label className="group flex items-center gap-3 rounded-full border border-line bg-panel px-5 transition focus-within:border-signal focus-within:shadow-[0_0_0_4px_rgb(160_241_16/0.15)]">
         <span className="font-mono text-[11px] tracking-[0.12em] text-ink-faint">ASK</span>
         <input
           value={question}

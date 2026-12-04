@@ -11,7 +11,7 @@ export function TelemetryPanel({ scan }: { scan: ScanView | null }) {
   const l1 = scan?.source === "L1";
 
   return (
-    <div className="grid gap-px border border-line bg-line">
+    <div className="grid gap-px overflow-hidden rounded-[1.25rem] border border-line bg-line">
       <div className="grid grid-cols-2 gap-px bg-line md:grid-cols-3">
         <Metric label="TOTAL LATENCY" value={l1 ? "<15 ms" : t ? `${t.totalMs.toLocaleString()} ms` : "—"} accent />
         <Metric label="ROUTE" value={l1 ? "L1_CACHE_HIT" : t?.route ?? "—"} sub={l1 ? "on device" : t?.routeReason} />
@@ -44,9 +44,9 @@ export function TelemetryPanel({ scan }: { scan: ScanView | null }) {
 
 function Metric({ label, value, sub, accent }: { label: string; value: string; sub?: string; accent?: boolean }) {
   return (
-    <div className="bg-panel p-5">
+    <div className="bg-panel p-5 transition-colors duration-300 hover:bg-panel-2">
       <div className="font-mono text-[10px] tracking-[0.14em] text-ink-faint">{label}</div>
-      <div className={clsx("mt-2 truncate font-mono text-[17px] num", accent ? "text-signal" : "text-ink")} title={value}>{value}</div>
+      <div className={clsx("mt-2 truncate font-mono text-[17px] num", accent ? "text-signal-ink" : "text-ink")} title={value}>{value}</div>
       {sub && <div className="mt-1 truncate text-[12px] text-ink-faint" title={sub}>{sub}</div>}
     </div>
   );
@@ -86,7 +86,7 @@ function Waterfall({ scan }: { scan: ScanView | null }) {
 
 function KeyRow({ k, ttl }: { k: string; ttl: string }) {
   return (
-    <div className="flex items-center justify-between gap-4 border border-line bg-canvas px-3 py-2">
+    <div className="flex items-center justify-between gap-4 rounded-lg border border-line bg-canvas px-3 py-2 transition hover:border-signal/60">
       <span className="truncate text-ink-dim" title={k}>{k}</span>
       <span className="shrink-0 text-ink-faint">TTL {ttl}</span>
     </div>

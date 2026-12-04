@@ -6,7 +6,7 @@ import { StatusDot } from "@/components/verdict/StatusBadge";
 
 export function RecentScans({ scans, onOpen }: { scans: ScanView[]; onOpen: (s: ScanView) => void }) {
   return (
-    <div className="ticks border border-line bg-panel">
+    <div className="spot overflow-hidden">
       <div className="flex items-center justify-between border-b border-line px-5 py-3">
         <span className="flex items-center gap-2 font-mono text-[11px] tracking-[0.14em] text-ink-dim">
           <History className="size-3.5" /> RECENT · L1 OFFLINE
@@ -21,12 +21,12 @@ export function RecentScans({ scans, onOpen }: { scans: ScanView[]; onOpen: (s: 
         <ul className="max-h-64 divide-y divide-line overflow-y-auto">
           {scans.map((s) => (
             <li key={s.scanId}>
-              <button onClick={() => onOpen(s)} className="flex w-full items-center gap-3 px-5 py-3 text-left transition hover:bg-panel-2">
+              <button onClick={() => onOpen(s)} className="flex w-full items-center gap-3 px-5 py-3 text-left transition duration-300 hover:bg-ink/[0.03] hover:pl-6">
                 {s.thumbnail ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={s.thumbnail} alt="" className="size-9 shrink-0 border border-line object-cover" />
+                  <img src={s.thumbnail} alt="" className="size-9 shrink-0 rounded-lg border border-line object-cover" />
                 ) : (
-                  <span className="size-9 shrink-0 border border-line bg-panel-2" />
+                  <span className="size-9 shrink-0 rounded-lg border border-line bg-panel-2" />
                 )}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[14px] text-ink">{s.productName || "Unnamed product"}</span>

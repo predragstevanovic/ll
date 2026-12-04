@@ -43,9 +43,9 @@ export function PipelineVisualizer({ phase, scan }: { phase: Phase; scan: ScanVi
             <span
               className={clsx(
                 "relative z-10 mt-0.5 flex size-[27px] items-center justify-center border font-mono text-[10px] num",
-                st.state === "done" && "border-signal bg-signal text-canvas",
-                st.state === "active" && "border-signal text-signal",
-                st.state === "hold" && "border-warn bg-warn text-canvas",
+                st.state === "done" && "border-signal bg-signal text-carbon",
+                st.state === "active" && "border-signal text-signal-ink",
+                st.state === "hold" && "border-warn bg-warn text-carbon",
                 st.state === "skipped" && "border-line text-ink-faint",
                 st.state === "idle" && "border-line text-ink-faint",
               )}

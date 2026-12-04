@@ -6,6 +6,7 @@ import { motion } from "motion/react";
 import { BookOpen, Check, ThumbsDown, ThumbsUp } from "lucide-react";
 import { sendFeedback } from "@/lib/api";
 import type { NutritionFacts, ScanView, TriggeredRule } from "@/lib/types";
+import { ScrambleText } from "@/components/motion/ScrambleText";
 import { STATUS_STYLE, StatusDot } from "./StatusBadge";
 
 const NUTRIENTS: { key: keyof NutritionFacts; label: string; unit: string }[] = [
@@ -33,7 +34,7 @@ export function VerdictPanel({ scan }: { scan: ScanView }) {
       initial={{ opacity: 0, y: 24 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-      className="grid gap-px border border-line bg-line lg:grid-cols-[1.1fr_1fr]"
+      className="grid gap-px overflow-hidden rounded-[1.25rem] border border-line bg-line lg:grid-cols-[1.1fr_1fr]"
     >
       {/* Verdict */}
       <div className="bg-panel p-6 md:p-8">
@@ -41,27 +42,29 @@ export function VerdictPanel({ scan }: { scan: ScanView }) {
           <span>DETERMINISTIC VERDICT</span>
           {scan.hitlVerified && <span className="border border-pass/40 px-1.5 py-0.5 text-pass">HITL VERIFIED</span>}
           {scan.source === "DEMO" && <span className="border border-warn/40 px-1.5 py-0.5 text-warn">DEMO DATA</span>}
-          {scan.source === "L1" && <span className="border border-signal/40 px-1.5 py-0.5 text-signal">L1 · 0 NETWORK</span>}
+          {scan.source === "L1" && <span className="border border-signal/40 px-1.5 py-0.5 text-signal-ink">L1 · 0 NETWORK</span>}
         </div>
 
         <div className="mt-6 flex items-end gap-5">
-          <span className={clsx("font-display text-7xl font-bold leading-none tracking-[-0.05em] md:text-8xl", s.text)}>
-            {scan.status}
-          </span>
+          <ScrambleText text={scan.status} className={clsx("font-display text-7xl font-bold leading-none tracking-[-0.05em] md:text-8xl", s.text)} />
           <span className="mb-2 text-[15px] text-ink-dim">{s.label}</span>
         </div>
         <h3 className="mt-5 font-display text-2xl font-medium tracking-[-0.02em] text-ink">
           {scan.productName || "Unnamed product"}
         </h3>
 
-        <ul className="mt-8 divide-y divide-line border-y border-line">
+        <div className="mt-8 divide-y divide-line border-y border-line">
           {hits.length === 0 && (
-            <li className="flex items-center gap-3 py-4 text-[14px] text-ink-dim">
+            <div className="flex items-center gap-3 py-4 text-[14px] text-ink-dim">
               <Check className="size-4 text-pass" /> No rule fired. Every threshold, exclusion and diet check passed.
-            </li>
+            </div>
           )}
-          {hits.map((r, i) => <RuleRow key={i} rule={r} />)}
-        </ul>
+          {hits.map((r, i) => (
+            <motion.div key={i} initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.25 + i * 0.08, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}>
+              <RuleRow rule={r} />
+            </motion.div>
+          ))}
+        </div>
 
         {notes.length > 0 && (
           <p className="mt-4 text-[13px] text-ink-faint">
@@ -111,7 +114,7 @@ export function VerdictPanel({ scan }: { scan: ScanView }) {
               {scan.additives.map((a) => (
                 <li key={a.code}>
                   <div className="flex items-center gap-2">
-                    <span className={clsx("border px-1.5 py-0.5 font-mono text-[11px]", TIER[a.riskTier])}>{a.code}</span>
+                    <span className={clsx("rounded-md border px-1.5 py-0.5 font-mono text-[11px]", TIER[a.riskTier])}>{a.code}</span>
                     <span className="text-[14px] text-ink">{a.canonicalName}</span>
                     <span className={clsx("ml-auto font-mono text-[10px] tracking-[0.1em]", TIER[a.riskTier].split(" ")[0])}>{a.riskTier}</span>
                   </div>
@@ -139,7 +142,7 @@ function RuleRow({ rule }: { rule: TriggeredRule }) {
   const pct = numeric ? Math.min(100, (actual / Math.max(actual, limit * 1.25)) * 100) : 0;
   const limitPct = numeric ? (limit / Math.max(actual, limit * 1.25)) * 100 : 0;
   return (
-    <li className="py-4">
+    <div className="py-4">
       <div className="flex items-center justify-between gap-4">
         <span className="text-[15px] text-ink">{rule.message}</span>
         <StatusDot status={rule.severity} />
@@ -163,7 +166,7 @@ function RuleRow({ rule }: { rule: TriggeredRule }) {
       ) : (
         <div className="mt-1 font-mono text-[11px] text-ink-faint">{rule.actual} · {rule.threshold}</div>
       )}
-    </li>
+    </div>
   );
 }
 
@@ -185,7 +188,7 @@ function Feedback({ scan }: { scan: ScanView }) {
             aria-label={v === 1 ? "Accurate" : "Inaccurate"}
             disabled={disabled}
             onClick={() => send(v as 1 | -1)}
-            className={clsx("border p-1.5 transition", sent === v ? "border-signal text-signal" : "border-line hover:border-line-strong hover:text-ink", disabled && sent !== v && "opacity-40")}
+            className={clsx("rounded-full border p-1.5 transition", sent === v ? "border-signal text-signal-ink" : "border-line hover:border-line-strong hover:text-ink", disabled && sent !== v && "opacity-40")}
           >
             <Icon className="size-3.5" />
           </button>

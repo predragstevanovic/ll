@@ -49,7 +49,7 @@ export function HitlVerificationModal({ open, nutrition, confidence, busy, onCon
             role="dialog"
             aria-modal="true"
             aria-labelledby="hitl-title"
-            className="ticks w-full max-w-md border border-warn/50 bg-panel p-6"
+            className="w-full max-w-md rounded-t-[1.5rem] border border-warn/50 bg-panel p-6 shadow-2xl md:rounded-[1.5rem]"
             initial={{ y: 40 }}
             animate={{ y: 0 }}
             exit={{ y: 40 }}
@@ -83,7 +83,7 @@ export function HitlVerificationModal({ open, nutrition, confidence, busy, onCon
                       value={values[f.key]}
                       onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
                       placeholder="not on label"
-                      className="h-11 w-full border border-line bg-canvas px-3 font-mono text-[15px] text-ink num focus:border-signal focus:outline-none"
+                      className="h-11 w-full rounded-xl border border-line bg-canvas px-3 font-mono text-[15px] text-ink num focus:border-signal focus:outline-none"
                     />
                   </label>
                 );
@@ -93,7 +93,7 @@ export function HitlVerificationModal({ open, nutrition, confidence, busy, onCon
             <button
               onClick={submit}
               disabled={busy || invalid}
-              className="mt-6 h-12 w-full bg-signal font-medium text-canvas transition hover:brightness-110 disabled:opacity-50"
+              className="btn-signal mt-6 w-full"
             >
               {busy ? "Locking verdict…" : "Confirm & lock verdict"}
             </button>
