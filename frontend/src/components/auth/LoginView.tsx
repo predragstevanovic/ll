@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import clsx from "clsx";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Loader2, MailCheck } from "lucide-react";
 import { LogoMark } from "@/components/brand/LogoMark";
 import { LabelStreams, type StreamFocus } from "@/components/fx/LabelStreams";
 import { LangToggle } from "@/components/fx/LangToggle";
@@ -14,7 +15,7 @@ import { hasKey, useT } from "@/lib/i18n";
 import { supabaseConfigured } from "@/lib/supabase";
 
 /** Streams converge on the lens right above the form, on every screen size. */
-const FOCUS: StreamFocus = { x: 0.5, y: 0.25, mx: 0.5, my: 0.17 };
+const FOCUS: StreamFocus = { x: 0.5, y: 0.25, mx: 0.5, my: 0.26 };
 const EASE = [0.16, 1, 0.3, 1] as const;
 
 /**
@@ -22,10 +23,12 @@ const EASE = [0.16, 1, 0.3, 1] as const;
  * the form is a small glass card underneath. Nothing else competes with them.
  */
 export function LoginView() {
-  const { t } = useT();
+  const { t, lang } = useT();
   const router = useRouter();
-  const { session, account, signIn, signUp, ready } = useAuth();
-  const [mode, setMode] = useState<"in" | "up">("in");
+  const { session, account, signIn, signUp, verify, resend, ready } = useAuth();
+  const [mode, setMode] = useState<"in" | "up" | "verify">("in");
+  const [code, setCode] = useState("");
+  const [cooldown, setCooldown] = useState(0);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -44,21 +47,57 @@ export function LoginView() {
     if (ready && session && account) router.replace(next);
   }, [ready, session, account, next, router]);
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const id = window.setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => window.clearTimeout(id);
+  }, [cooldown]);
+
+  const showError = (err: unknown) => {
+    const e = err instanceof AuthError ? err : null;
+    const key = `auth.err.${e?.code ?? "AUTH_FAILED"}`;
+    let msg = hasKey(key) ? t(key) : t("auth.err.AUTH_FAILED");
+    if (e?.code === "CODE_INVALID" && typeof e.data.left === "number") msg += " " + t("auth.left", { n: e.data.left });
+    if (e?.code === "COOLDOWN" && typeof e.data.wait === "number") setCooldown(e.data.wait);
+    setError(msg);
+  };
+
+  const toVerify = () => { setMode("verify"); setCode(""); setCooldown(45); };
+
+  const run = async (fn: () => Promise<void>) => {
     if (busy) return;
     setBusy(true);
     setError("");
-    try {
-      if (mode === "in") await signIn(email, password);
-      else await signUp(name, email, password);
-    } catch (err) {
-      const key = `auth.err.${err instanceof AuthError ? err.code : "AUTH_FAILED"}`;
-      setError(hasKey(key) ? t(key) : t("auth.err.AUTH_FAILED"));
-    } finally {
-      setBusy(false);
-    }
+    try { await fn(); } catch (err) { showError(err); } finally { setBusy(false); }
   };
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void run(async () => {
+      if (mode === "verify") { await verify(email, password, code); return; }
+      if (mode === "up") { await signUp(name, email, password, lang); toVerify(); return; }
+      try {
+        await signIn(email, password);
+      } catch (err) {
+        // Account created but never confirmed: send a fresh code and ask for it.
+        if (err instanceof AuthError && err.code === "EMAIL_NOT_CONFIRMED") {
+          await resend(email, lang).catch(() => {});
+          toVerify();
+          return;
+        }
+        throw err;
+      }
+    });
+  };
+
+  const submitCode = (c: string) => {
+    setCode(c);
+    if (c.length === 6) void run(async () => {
+      try { await verify(email, password, c); } catch (err) { setCode(""); throw err; }
+    });
+  };
+
+  const again = () => void run(async () => { await resend(email, lang); setCooldown(45); setCode(""); });
 
   const toggle = () => { setMode((m) => (m === "in" ? "up" : "in")); setError(""); };
 
@@ -76,7 +115,7 @@ export function LoginView() {
         initial={{ opacity: 0, scale: 0.6 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 1.2, ease: EASE }}
-        className="pointer-events-none absolute left-1/2 top-[17%] -translate-x-1/2 -translate-y-1/2 md:top-[25%]"
+        className="pointer-events-none absolute left-1/2 top-[26%] -translate-x-1/2 -translate-y-1/2 md:top-[25%]"
       >
         <motion.div
           className="absolute inset-0 -m-12 rounded-full bg-[radial-gradient(circle,rgb(160_241_16/0.28),transparent_70%)] blur-xl"
@@ -113,12 +152,37 @@ export function LoginView() {
               transition={{ duration: 0.25 }}
               className="mb-5 text-center font-display text-[28px] font-bold tracking-[-0.035em] text-ink"
             >
-              {t(mode === "in" ? "auth.welcome" : "auth.create")}
+              {t(mode === "in" ? "auth.welcome" : mode === "up" ? "auth.create" : "auth.verifyTitle")}
             </motion.h1>
           </AnimatePresence>
 
           {!supabaseConfigured ? (
             <p className="rounded-2xl border border-warn/40 bg-warn/10 p-4 text-center text-[14px] text-ink">{t("auth.notConfigured")}</p>
+          ) : mode === "verify" ? (
+            <form onSubmit={submit} className="rounded-[1.6rem] border border-line bg-[var(--glass)] p-5 shadow-[0_30px_80px_-30px_rgb(0_0_0/0.45)] backdrop-blur-2xl">
+              <p className="flex items-start gap-2.5 text-[14px] leading-relaxed text-ink-dim">
+                <MailCheck className="mt-0.5 size-4 shrink-0 text-signal-ink" />
+                <span>{t("auth.codeSent")} <b className="font-medium text-ink">{email}</b></span>
+              </p>
+              <OtpInput value={code} onChange={submitCode} disabled={busy} label={t("auth.code")} />
+              <AnimatePresence>
+                {error && (
+                  <motion.p role="alert" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="mt-3 text-center text-[13px] text-fail">
+                    {error}
+                  </motion.p>
+                )}
+              </AnimatePresence>
+              <button type="submit" disabled={busy || code.length !== 6} className="btn-signal mt-4 !h-12 w-full !rounded-2xl">
+                {busy ? <Loader2 className="size-4 animate-spin" /> : <ArrowRight className="size-4" />}
+                {t("auth.confirm")}
+              </button>
+              <div className="mt-4 flex items-center justify-between text-[13px]">
+                <button type="button" onClick={() => { setMode("up"); setError(""); }} className="text-ink-faint hover:text-ink">{t("auth.changeEmail")}</button>
+                <button type="button" onClick={again} disabled={cooldown > 0 || busy} className="font-medium text-ink disabled:text-ink-faint">
+                  {cooldown > 0 ? t("auth.resendIn", { s: cooldown }) : t("auth.resend")}
+                </button>
+              </div>
+            </form>
           ) : (
             <form onSubmit={submit} className="space-y-2.5 rounded-[1.6rem] border border-line bg-[var(--glass)] p-2.5 shadow-[0_30px_80px_-30px_rgb(0_0_0/0.45)] backdrop-blur-2xl">
               <AnimatePresence initial={false}>
@@ -160,12 +224,12 @@ export function LoginView() {
             </form>
           )}
 
-          <p className="mt-5 text-center text-[13px] text-ink-dim">
+          {mode !== "verify" && <p className="mt-5 text-center text-[13px] text-ink-dim">
             {t(mode === "in" ? "auth.noAccount" : "auth.haveAccount")}{" "}
             <button type="button" onClick={toggle} className="font-medium text-ink underline-offset-4 hover:underline">
               {t(mode === "in" ? "auth.signUp" : "auth.signIn")}
             </button>
-          </p>
+          </p>}
           {mode === "up" && <p className="mt-2 text-center text-[12px] text-ink-faint">{t("auth.roleNote")}</p>}
           <p className="mt-3 text-center">
             <Link href="/" className="text-[12px] text-ink-faint underline-offset-4 hover:text-ink hover:underline">{t("auth.guest")}</Link>
@@ -177,3 +241,44 @@ export function LoginView() {
 }
 
 const INPUT = "h-12 w-full rounded-2xl border border-transparent bg-canvas/80 px-4 text-[15px] text-ink placeholder:text-ink-faint transition focus:border-signal focus:bg-canvas focus:outline-none focus:ring-4 focus:ring-signal/15";
+
+/** Six boxes, one digit each: typing advances, backspace goes back, paste fills all. */
+function OtpInput({ value, onChange, disabled, label }: { value: string; onChange: (v: string) => void; disabled?: boolean; label: string }) {
+  const refs = useRef<(HTMLInputElement | null)[]>([]);
+  useEffect(() => { refs.current[Math.min(value.length, 5)]?.focus(); }, [value.length]);
+  const set = (i: number, raw: string) => {
+    const digits = raw.replace(/\D/g, "");
+    if (!digits) return;
+    const next = (value.slice(0, i) + digits).slice(0, 6);
+    onChange(next);
+  };
+  return (
+    <div role="group" aria-label={label} className="mt-5 flex justify-between gap-2">
+      {Array.from({ length: 6 }, (_, i) => (
+        <motion.input
+          key={i}
+          ref={(el) => { refs.current[i] = el; }}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0, scale: value[i] ? [1, 1.08, 1] : 1 }}
+          transition={{ delay: i * 0.04, duration: 0.3 }}
+          inputMode="numeric"
+          autoComplete={i === 0 ? "one-time-code" : "off"}
+          aria-label={`${label} ${i + 1}`}
+          maxLength={6}
+          disabled={disabled}
+          value={value[i] ?? ""}
+          onChange={(e) => set(i, e.target.value)}
+          onPaste={(e) => { e.preventDefault(); set(0, e.clipboardData.getData("text")); }}
+          onKeyDown={(e) => {
+            if (e.key === "Backspace") { e.preventDefault(); onChange(value.slice(0, value[i] ? i : Math.max(0, i - 1))); }
+          }}
+          onFocus={(e) => e.target.select()}
+          className={clsx(
+            "h-14 w-full min-w-0 rounded-2xl border bg-canvas/80 text-center font-mono text-[24px] font-semibold text-ink transition focus:outline-none focus:ring-4 focus:ring-signal/15",
+            value[i] ? "border-signal" : "border-line focus:border-signal",
+          )}
+        />
+      ))}
+    </div>
+  );
+}

@@ -9,14 +9,18 @@ interface AuthState {
   session: Session | null;
   account: AppUser | null;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (name: string, email: string, password: string) => Promise<void>;
+  /** Creates the account unconfirmed; a 6-digit code goes to the e-mail. */
+  signUp: (name: string, email: string, password: string, lang: string) => Promise<void>;
+  /** Confirms the code, then signs in. */
+  verify: (email: string, password: string, code: string) => Promise<void>;
+  resend: (email: string, lang: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
 const Ctx = createContext<AuthState | null>(null);
 
 export class AuthError extends Error {
-  constructor(public code: string, message?: string) {
+  constructor(public code: string, message?: string, public data: Record<string, unknown> = {}) {
     super(message ?? code);
   }
 }
@@ -50,27 +54,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signIn = useCallback(async (email: string, password: string) => {
     const { error } = await supabase().auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
-    if (error) throw new AuthError(/invalid/i.test(error.message) ? "INVALID_CREDENTIALS" : "AUTH_FAILED", error.message);
+    if (error) {
+      const code = /not confirmed/i.test(error.message) ? "EMAIL_NOT_CONFIRMED" : /invalid/i.test(error.message) ? "INVALID_CREDENTIALS" : "AUTH_FAILED";
+      throw new AuthError(code, error.message);
+    }
   }, []);
 
-  const signUp = useCallback(async (name: string, email: string, password: string) => {
-    const res = await fetch("/api/auth/signup", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, email, password }),
-    });
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      throw new AuthError(body.code ?? "AUTH_FAILED", body.message);
-    }
+  const signUp = useCallback(async (name: string, email: string, password: string, lang: string) => {
+    await post("/api/auth/signup", { name, email, password, lang });
+  }, []);
+
+  const verify = useCallback(async (email: string, password: string, code: string) => {
+    await post("/api/auth/verify", { email, code });
     await signIn(email, password);
   }, [signIn]);
+
+  const resend = useCallback(async (email: string, lang: string) => {
+    await post("/api/auth/resend", { email, lang });
+  }, []);
 
   const signOut = useCallback(async () => {
     await supabase().auth.signOut();
   }, []);
 
-  const value = useMemo(() => ({ ready, session, account, signIn, signUp, signOut }), [ready, session, account, signIn, signUp, signOut]);
+  const value = useMemo(
+    () => ({ ready, session, account, signIn, signUp, verify, resend, signOut }),
+    [ready, session, account, signIn, signUp, verify, resend, signOut],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
@@ -78,4 +88,12 @@ export function useAuth(): AuthState {
   const v = useContext(Ctx);
   if (!v) throw new Error("useAuth outside AuthProvider");
   return v;
+}
+
+async function post(url: string, body: object) {
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) {
+    const b = await res.json().catch(() => ({}));
+    throw new AuthError(b.code ?? "AUTH_FAILED", b.message, b);
+  }
 }
