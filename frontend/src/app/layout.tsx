@@ -1,0 +1,44 @@
+import type { Metadata, Viewport } from "next";
+import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { ServiceWorker } from "@/components/ServiceWorker";
+import "./globals.css";
+
+const display = Space_Grotesk({ variable: "--font-space-grotesk", subsets: ["latin"], weight: ["500", "700"] });
+const sans = Inter({ variable: "--font-inter", subsets: ["latin"] });
+const mono = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"], weight: ["400", "500"] });
+
+const siteUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : "http://localhost:3000";
+
+export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
+  title: "LabelLens AI — Deterministically verified label intelligence",
+  description:
+    "Scan a food or supplement label. Hard rules decide the verdict; AI explains it with sources. Layered caching, human-in-the-loop, full telemetry.",
+  applicationName: "LabelLens",
+  openGraph: {
+    title: "LabelLens AI",
+    description: "Own your label data. Deterministically verified.",
+    images: ["/og.png"],
+  },
+  appleWebApp: { capable: true, title: "LabelLens", statusBarStyle: "black-translucent" },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#08090b",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html lang="en" className={`${display.variable} ${sans.variable} ${mono.variable} h-full antialiased`}>
+      <body className="min-h-full">
+        {children}
+        <ServiceWorker />
+      </body>
+    </html>
+  );
+}

@@ -1,0 +1,52 @@
+import { ApiError, type NutritionFacts, type RuleProfile, type ScanResponse, type TelemetrySummary } from "./types";
+
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/$/, "");
+export const apiConfigured = API_URL.length > 0;
+
+async function call<T>(path: string, init: RequestInit): Promise<T> {
+  if (!apiConfigured) throw new ApiError("API_NOT_CONFIGURED", "Backend URL is not configured", 0);
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, init);
+  } catch {
+    throw new ApiError("NETWORK", "Can't reach the LabelLens backend. Check your connection and try again.", 0);
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new ApiError(body?.code ?? `HTTP_${res.status}`, body?.message ?? `Request failed (${res.status})`, res.status);
+  }
+  return res.json() as Promise<T>;
+}
+
+export function analyzeLabel(image: Blob, rules: RuleProfile, question: string, signal?: AbortSignal) {
+  const form = new FormData();
+  form.append("image", image, "label.jpg");
+  form.append("rules", new Blob([JSON.stringify(rules)], { type: "application/json" }));
+  if (question.trim()) form.append("question", question.trim());
+  return call<ScanResponse>("/api/v1/scans/analyze", {
+    method: "POST",
+    body: form,
+    signal,
+    headers: { "X-Rule-Version": String(rules.ruleVersion) },
+  });
+}
+
+export function confirmScan(scanId: string, nutrition: NutritionFacts) {
+  return call<ScanResponse>(`/api/v1/scans/${scanId}/confirm`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nutrition }),
+  });
+}
+
+export function sendFeedback(scanId: string, value: 1 | -1) {
+  return call<{ stored: boolean }>(`/api/v1/scans/${scanId}/feedback`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ value }),
+  });
+}
+
+export function fetchTelemetry(signal?: AbortSignal) {
+  return call<TelemetrySummary>("/api/v1/telemetry/summary", { signal });
+}

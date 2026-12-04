@@ -1,0 +1,58 @@
+import { openDB, type DBSchema, type IDBPDatabase } from "idb";
+import type { RuleProfile, ScanView } from "./types";
+
+/** L1: IndexedDB. Re-opening a scan or browsing history never touches the network. */
+
+const MAX_SCANS = 50;
+
+interface LabelLensDB extends DBSchema {
+  scans: { key: string; value: ScanView & { key: string }; indexes: { savedAt: number } };
+  profile: { key: string; value: RuleProfile };
+}
+
+let dbPromise: Promise<IDBPDatabase<LabelLensDB>> | null = null;
+
+function db() {
+  dbPromise ??= openDB<LabelLensDB>("labellens", 1, {
+    upgrade(d) {
+      d.createObjectStore("scans", { keyPath: "key" }).createIndex("savedAt", "savedAt");
+      d.createObjectStore("profile");
+    },
+  });
+  return dbPromise;
+}
+
+export const l1Key = (dHash: string, ruleVersion: number) => `${dHash}:rv:${ruleVersion}`;
+
+export async function getScan(dHash: string, ruleVersion: number): Promise<ScanView | undefined> {
+  return (await db()).get("scans", l1Key(dHash, ruleVersion));
+}
+
+export async function putScan(scan: ScanView, ruleVersion: number) {
+  const d = await db();
+  await d.put("scans", { ...scan, key: l1Key(scan.clientHash, ruleVersion) });
+  const count = await d.count("scans");
+  if (count > MAX_SCANS) {
+    const tx = d.transaction("scans", "readwrite");
+    let cursor = await tx.store.index("savedAt").openCursor();
+    let toDelete = count - MAX_SCANS;
+    while (cursor && toDelete-- > 0) {
+      await cursor.delete();
+      cursor = await cursor.continue();
+    }
+    await tx.done;
+  }
+}
+
+export async function recentScans(limit = 12): Promise<ScanView[]> {
+  const all = await (await db()).getAllFromIndex("scans", "savedAt");
+  return all.reverse().slice(0, limit);
+}
+
+export async function loadProfile(): Promise<RuleProfile | undefined> {
+  return (await db()).get("profile", "rules");
+}
+
+export async function saveProfile(p: RuleProfile) {
+  await (await db()).put("profile", p, "rules");
+}

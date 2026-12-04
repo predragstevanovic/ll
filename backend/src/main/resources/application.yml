@@ -1,0 +1,60 @@
+spring:
+  application:
+    name: labellens-backend
+  threads:
+    virtual:
+      enabled: true
+  servlet:
+    multipart:
+      max-file-size: 6MB
+      max-request-size: 7MB
+  datasource:
+    # Supavisor transaction pooler (port 6543): server-side prepared statements must be off.
+    url: ${SUPABASE_JDBC_URL:jdbc:postgresql://localhost:5432/postgres}
+    username: ${SUPABASE_DB_USER:postgres}
+    password: ${SUPABASE_DB_PASSWORD:postgres}
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 5000
+      # Supabase free tier may be paused: start anyway, connect lazily.
+      initialization-fail-timeout: -1
+      data-source-properties:
+        prepareThreshold: 0
+  data:
+    redis:
+      url: ${REDIS_URL:redis://localhost:6379}
+      timeout: 500ms
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${SUPABASE_URL:https://example.supabase.co}/auth/v1/.well-known/jwks.json
+
+labellens:
+  cors-origins: ${CORS_ORIGINS:http://localhost:3000,https://*.vercel.app}
+  ai:
+    api-key: ${ANTHROPIC_API_KEY:}
+    extraction-model: ${LL_EXTRACTION_MODEL:claude-haiku-5-5}
+    fast-model: ${LL_FAST_MODEL:claude-haiku-5-5}
+    reasoning-model: ${LL_REASONING_MODEL:claude-opus-5-5}
+    prompt-version: p1
+  harness:
+    hitl-confidence-threshold: 0.82
+    max-image-bytes: 6291456
+    max-question-chars: 280
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  health:
+    db:
+      enabled: false
+    redis:
+      enabled: false
