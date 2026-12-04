@@ -40,10 +40,10 @@ export async function findUser(email: string): Promise<AuthUser | null> {
   return u.ok ? ((await u.json()) as AuthUser) : null;
 }
 
-export async function createUser(email: string, password: string, name: string) {
+export async function createUser(email: string, password: string, name: string, confirmed = false) {
   return sb(`/auth/v1/admin/users`, {
     method: "POST",
-    body: JSON.stringify({ email, password, email_confirm: false, user_metadata: { name: name || email.split("@")[0] } }),
+    body: JSON.stringify({ email, password, email_confirm: confirmed, user_metadata: { name: name || email.split("@")[0] } }),
   });
 }
 

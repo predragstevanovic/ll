@@ -75,7 +75,7 @@ export function LoginView() {
     e.preventDefault();
     void run(async () => {
       if (mode === "verify") { await verify(email, password, code); return; }
-      if (mode === "up") { await signUp(name, email, password, lang); toVerify(); return; }
+      if (mode === "up") { if (await signUp(name, email, password, lang)) toVerify(); return; }
       try {
         await signIn(email, password);
       } catch (err) {

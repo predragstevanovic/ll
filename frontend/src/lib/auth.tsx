@@ -10,7 +10,8 @@ interface AuthState {
   account: AppUser | null;
   signIn: (email: string, password: string) => Promise<void>;
   /** Creates the account unconfirmed; a 6-digit code goes to the e-mail. */
-  signUp: (name: string, email: string, password: string, lang: string) => Promise<void>;
+  /** true when a code was e-mailed and must be entered; false when already signed in. */
+  signUp: (name: string, email: string, password: string, lang: string) => Promise<boolean>;
   /** Confirms the code, then signs in. */
   verify: (email: string, password: string, code: string) => Promise<void>;
   resend: (email: string, lang: string) => Promise<void>;
@@ -61,8 +62,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signUp = useCallback(async (name: string, email: string, password: string, lang: string) => {
-    await post("/api/auth/signup", { name, email, password, lang });
-  }, []);
+    const r = await post("/api/auth/signup", { name, email, password, lang });
+    if (r.pending) return true;
+    await signIn(email, password);
+    return false;
+  }, [signIn]);
 
   const verify = useCallback(async (email: string, password: string, code: string) => {
     await post("/api/auth/verify", { email, code });
@@ -96,4 +100,5 @@ async function post(url: string, body: object) {
     const b = await res.json().catch(() => ({}));
     throw new AuthError(b.code ?? "AUTH_FAILED", b.message, b);
   }
+  return (await res.json().catch(() => ({}))) as { pending?: boolean };
 }
