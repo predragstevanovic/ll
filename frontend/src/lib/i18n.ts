@@ -388,7 +388,7 @@ const en = {
   "rep.open": "Open",
   "rep.saveError": "Saving failed. Check your connection and try again.",
   "rep.kicker": "PRODUCT REPORT",
-  "rep.titlePh": "Report title, e.g. Weekly shopping",
+  "rep.titlePh": "e.g. Weekly shopping",
   "rep.date": "Date",
   "rep.products": "Products",
   "rep.author": "Author",
@@ -573,6 +573,11 @@ const en = {
   "rs.def.snacks": "Snacks",
   "rs.def.drinks": "Drinks",
   "rs.def.kids": "For the kids",
+  "me.zeroed": "Orange fields weren't found on the photo and are set to 0. Correct them if the pack shows a value.",
+  "arch.5.t": "High-throughput Redis cache",
+  "arch.5.b": "A Redis layer between the app and the AI model serves repeated scans from memory in milliseconds; canonical keys and single-flight locks make sure one product is analysed only once, even under heavy concurrent load.",
+  "arch.5.m": "REDIS · L2 CACHE · SINGLE-FLIGHT",
+  "rep.titleLabel": "Report title",
 };
 
 export type Key = keyof typeof en;
@@ -933,7 +938,7 @@ const sr: Record<Key, string> = {
   "rep.open": "Otvori",
   "rep.saveError": "Čuvanje nije uspelo. Proveri vezu i pokušaj ponovo.",
   "rep.kicker": "IZVEŠTAJ O PROIZVODIMA",
-  "rep.titlePh": "Naslov izveštaja, npr. Nedeljna kupovina",
+  "rep.titlePh": "npr. Nedeljna kupovina",
   "rep.date": "Datum",
   "rep.products": "Proizvoda",
   "rep.author": "Autor",
@@ -1110,6 +1115,11 @@ const sr: Record<Key, string> = {
   "rs.def.snacks": "Grickalice",
   "rs.def.drinks": "Pića",
   "rs.def.kids": "Za decu",
+  "me.zeroed": "Narandžasta polja nisu pronađena na slici i postavljena su na 0. Ispravi ih ako na pakovanju piše vrednost.",
+  "arch.5.t": "Redis keš visoke propusnosti",
+  "arch.5.b": "Redis sloj između aplikacije i AI modela vraća ponovljena skeniranja iz memorije za nekoliko milisekundi; kanonski ključevi i single-flight zaključavanje obezbeđuju da se jedan proizvod analizira samo jednom, i pod velikim istovremenim opterećenjem.",
+  "arch.5.m": "REDIS · L2 KEŠ · SINGLE-FLIGHT",
+  "rep.titleLabel": "Naslov izveštaja",
 };
 
 const DICT: Record<Lang, Partial<Record<Key, string>>> = { en, sr, es, de, it, fr };

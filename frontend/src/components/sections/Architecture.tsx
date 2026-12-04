@@ -1,18 +1,20 @@
 "use client";
 
 import { motion } from "motion/react";
-import { BrainCircuit, Database, ScanText, Sparkles } from "lucide-react";
+import { BrainCircuit, Database, ScanText, Sparkles, Zap } from "lucide-react";
 import { useT } from "@/lib/i18n";
 
 /**
  * How a recommendation is produced, layer by layer. Copy stays factual:
  * the on-device reader is a neural network (Tesseract LSTM), the label AI is
  * Anthropic Claude through the paid API key, and every scan enriches the
- * product knowledge base that the rules and future models draw on.
+ * product knowledge base that the rules and future models draw on. Redis
+ * (L2, canonical keys + single-flight locks) keeps repeated scans off the model.
  */
 const LAYERS = [
   { icon: ScanText, k: "arch.1" },
   { icon: BrainCircuit, k: "arch.2" },
+  { icon: Zap, k: "arch.5" },
   { icon: Database, k: "arch.3" },
   { icon: Sparkles, k: "arch.4" },
 ] as const;
@@ -20,7 +22,7 @@ const LAYERS = [
 export function Architecture() {
   const { t } = useT();
   return (
-    <div data-reveal className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div data-reveal className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-6 [&>*]:lg:col-span-2 [&>*:nth-child(n+4)]:lg:col-span-3">
       {LAYERS.map(({ icon: Icon, k }, i) => (
         <motion.div
           key={k}

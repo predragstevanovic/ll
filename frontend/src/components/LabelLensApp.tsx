@@ -43,10 +43,7 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
       window.setTimeout(open, 300);
     }
     let timer = 0;
-    if (code) timer = window.setTimeout(() => {
-      void scanBarcode(code);
-      document.getElementById("verdict")?.scrollIntoView({ behavior: "smooth" });
-    }, 400);
+    if (code) timer = window.setTimeout(() => void scanBarcode(code), 400);
     return () => {
       window.removeEventListener("ll:scan", open);
       window.clearTimeout(timer);
@@ -55,8 +52,29 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
 
   const onCode = (code: string) => {
     setScannerOpen(false);
-    void ll.scanBarcode(code).then(() => document.getElementById("verdict")?.scrollIntoView({ behavior: "smooth" }));
+    void ll.scanBarcode(code);
   };
+
+  // After every scan the page moves to its answer: the recommendation, or the error card in the scanner.
+  const { reveal, error } = ll;
+  useEffect(() => {
+    if (!reveal) return;
+    const id = window.setTimeout(() => {
+      const el = document.getElementById("verdict");
+      el?.scrollIntoView({ behavior: "smooth", block: "start" });
+      el?.focus({ preventScroll: true });
+    }, 120);
+    return () => clearTimeout(id);
+  }, [reveal]);
+  useEffect(() => {
+    if (!error) return;
+    const id = window.setTimeout(() => {
+      const el = document.getElementById("scan-error");
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      el?.focus({ preventScroll: true });
+    }, 120);
+    return () => clearTimeout(id);
+  }, [error]);
 
   const errKey = ll.error ? `err.${ll.error.code}` : "";
   const errText = ll.error ? (hasKey(errKey) ? t(errKey, { code: ll.error.message.match(/\d{8,14}/)?.[0] ?? "" }) : ll.error.message) : "";
@@ -80,7 +98,7 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
                 onManual={openManual}
               />
               {ll.error && (
-                <div role="alert" className="rounded-2xl border border-fail/40 bg-fail/5 px-5 py-4">
+                <div id="scan-error" tabIndex={-1} role="alert" className="scroll-mt-24 rounded-2xl border border-fail/40 bg-fail/5 px-5 py-4 outline-none">
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <div className="font-mono text-[11px] tracking-[0.12em] text-fail">{ll.error.code}</div>
@@ -114,7 +132,7 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
             <RecentScans
               scans={ll.recent}
               rules={ll.rules}
-              onOpen={(s) => { ll.openRecent(s); window.setTimeout(() => document.getElementById("verdict")?.scrollIntoView({ behavior: "smooth" }), 150); }}
+              onOpen={(s) => ll.openRecent(s)}
               onRemove={(h) => void ll.removeRecent(h)}
               onClear={() => void ll.clearRecent()}
               onScan={() => setScannerOpen(true)}
@@ -125,7 +143,7 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
         </div>
       </section>
 
-      <section id="verdict" className="mx-auto max-w-7xl scroll-mt-20 px-5 py-28 md:px-8 md:py-36">
+      <section id="verdict" tabIndex={-1} className="outline-none mx-auto max-w-7xl scroll-mt-20 px-5 py-28 md:px-8 md:py-36">
         <SectionHeader index="02" label={t("s2.label")} title={t("s2.title")}>{t("s2.body")}</SectionHeader>
         <ErrorBoundary label="Verdict">
           {ll.scan?.state === "COMPLETE" ? (
@@ -166,10 +184,7 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
         open={manualOpen || !!ll.ocrRequest}
         photo={ll.ocrRequest?.file}
         onClose={() => { setManualOpen(false); ll.clearOcr(); }}
-        onSubmit={(e) => {
-        ll.submitManual(e);
-        window.setTimeout(() => document.getElementById("verdict")?.scrollIntoView({ behavior: "smooth" }), 150);
-      }} />
+        onSubmit={ll.submitManual} />
 
       {ll.scan && (
         <HitlVerificationModal

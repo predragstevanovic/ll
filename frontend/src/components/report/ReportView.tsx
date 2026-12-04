@@ -6,8 +6,8 @@ import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  ArrowRight, Check, CircleAlert, CircleCheck, CircleX, Download, FileText, Link2, Loader2, Printer, Repeat2,
-  Save, ScanBarcode, Settings2, Trash2, X,
+  ArrowRight, Check, ChevronDown, CircleAlert, CircleCheck, CircleX, Download, FileText, Link2, Loader2, Printer, Repeat2,
+  PenLine, Save, ScanBarcode, Settings2, Trash2, X,
 } from "lucide-react";
 import { LogoMark } from "@/components/brand/LogoMark";
 import { useAuth } from "@/lib/auth";
@@ -159,13 +159,13 @@ export function ReportView() {
           {(saved || savedId) && <IconBtn onClick={copyLink} label={copied ? t("act.copied") : t("rep.copyLink")}>{copied ? <Check className="size-4 text-pass" /> : <Link2 className="size-4" />}</IconBtn>}
           {!readOnly && <IconBtn onClick={() => { if (confirm(t("rep.clearQ"))) report.clear(); }} label={t("rep.clear")}><Trash2 className="size-4" /></IconBtn>}
           {!readOnly && supabaseConfigured && (
-            <button onClick={save} disabled={status === "saving" || status === "saved"} className="btn-ghost h-10 px-4 text-[14px]">
+            <button onClick={save} disabled={status === "saving" || status === "saved"} className="btn-ghost !h-10 !w-10 !px-0 text-[14px] sm:!w-auto sm:!px-4">
               {status === "saving" ? <Loader2 className="size-4 animate-spin" /> : status === "saved" ? <Check className="size-4 text-pass" /> : <Save className="size-4" />}
               <span className="hidden sm:inline">{status === "saved" ? t("rep.saved") : session ? t("rep.save") : t("rep.loginToSave")}</span>
             </button>
           )}
           {readOnly && (
-            <button onClick={() => { report.load({ title: doc.title, note: doc.note ?? "", items: doc.items, rules: doc.rules }); setSaved(null); router.replace("/report"); }} className="btn-ghost h-10 px-4 text-[14px]">
+            <button onClick={() => { report.load({ title: doc.title, note: doc.note ?? "", items: doc.items, rules: doc.rules }); setSaved(null); router.replace("/report"); }} className="btn-ghost !h-10 !px-4 text-[14px]">
               {t("rep.copyToDraft")}
             </button>
           )}
@@ -206,12 +206,24 @@ export function ReportView() {
               <h1 className="mt-3 font-display text-3xl font-bold tracking-[-0.03em] text-ink md:text-4xl">{title}</h1>
             ) : (
               <>
-                <input
-                  value={draft.title}
-                  onChange={(e) => report.patch({ title: e.target.value.slice(0, 120) })}
-                  placeholder={t("rep.titlePh")}
-                  className="mt-3 w-full bg-transparent font-display text-[26px] font-bold leading-tight tracking-[-0.03em] text-ink placeholder:text-ink-faint focus:outline-none print:hidden sm:text-3xl md:text-4xl"
-                />
+                <label className="group mt-4 block print:hidden">
+                  <span className="flex items-center gap-1.5 font-mono text-[10px] tracking-[0.14em] text-ink-faint transition-colors group-focus-within:text-signal-ink">
+                    <PenLine className="size-3.5" /> {t("rep.titleLabel").toUpperCase()}
+                  </span>
+                  <span className="relative mt-1.5 flex items-center">
+                    <input
+                      value={draft.title}
+                      onChange={(e) => report.patch({ title: e.target.value.slice(0, 120) })}
+                      placeholder={t("rep.titlePh")}
+                      className="peer w-full border-b-2 border-dashed border-line-strong bg-transparent pb-2 pr-8 font-display text-[26px] font-bold leading-tight tracking-[-0.03em] text-ink transition-colors placeholder:font-medium placeholder:text-ink-faint/70 hover:border-ink-faint focus:border-solid focus:border-signal focus:outline-none sm:text-3xl md:text-4xl"
+                    />
+                    {draft.title && (
+                      <button type="button" onClick={() => report.patch({ title: "" })} aria-label={t("rep.clear")} className="absolute right-0 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-ink-faint opacity-0 transition hover:bg-panel-2 hover:text-ink group-hover:opacity-100 peer-focus:opacity-100">
+                        <X className="size-4" />
+                      </button>
+                    )}
+                  </span>
+                </label>
                 <h1 className="hidden font-display text-[30px] font-bold tracking-[-0.03em] print:block">{title}</h1>
               </>
             )}
@@ -412,11 +424,18 @@ function PrintMenu({ opts, setOpts }: { opts: PrintOpts; setOpts: (o: PrintOpts)
   }, [open]);
   const keys = ["images", "reasons", "swaps", "compact"] as const;
   return (
-    <div ref={ref} className="relative flex">
-      <button onClick={() => window.print()} className="btn-signal h-10 rounded-r-none pl-5 pr-4 text-[14px]"><Printer className="size-4" /> {t("rep.print")}</button>
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={t("rep.printOpts")} className="flex h-10 items-center rounded-r-full border-l border-carbon/15 bg-signal px-3 text-carbon">
-        <Settings2 className="size-4" />
-      </button>
+    <div ref={ref} className="relative">
+      {/* one lime pill: print on the left, its settings on the right */}
+      <div className="flex h-10 items-stretch overflow-hidden rounded-full bg-signal text-carbon shadow-[0_10px_30px_-12px_rgb(110_170_0/0.7)]">
+        <button onClick={() => window.print()} className="flex items-center gap-2 pl-4 pr-3.5 text-[14px] font-medium transition hover:bg-black/5">
+          <Printer className="size-4" /> {t("rep.print")}
+        </button>
+        <span aria-hidden className="my-2 w-px bg-carbon/20" />
+        <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="dialog" aria-label={t("rep.printOpts")} title={t("rep.printOpts")} className={clsx("flex items-center gap-1 pl-2.5 pr-3 transition hover:bg-black/5", open && "bg-black/10")}>
+          <Settings2 className="size-4" />
+          <ChevronDown className={clsx("size-3.5 transition-transform", open && "rotate-180")} />
+        </button>
+      </div>
       <AnimatePresence>
         {open && (
           <motion.div

@@ -334,7 +334,7 @@ const dict: Partial<Record<Key, string>> = {
   "rep.open": "Apri",
   "rep.saveError": "Salvataggio non riuscito. Controlla la connessione e riprova.",
   "rep.kicker": "REPORT PRODOTTI",
-  "rep.titlePh": "Titolo del report, es. Spesa settimanale",
+  "rep.titlePh": "es. Spesa settimanale",
   "rep.date": "Data",
   "rep.products": "Prodotti",
   "rep.author": "Autore",
@@ -502,7 +502,12 @@ const dict: Partial<Record<Key, string>> = {
   "rs.def.breakfast": "Colazione",
   "rs.def.snacks": "Snack",
   "rs.def.drinks": "Bevande",
-  "rs.def.kids": "Per i bambini"
+  "rs.def.kids": "Per i bambini",
+  "me.zeroed": "I campi arancioni non sono stati trovati nella foto e sono impostati a 0. Correggili se la confezione indica un valore.",
+  "arch.5.t": "Cache Redis ad alto throughput",
+  "arch.5.b": "Uno strato Redis tra l'app e il modello di IA restituisce le scansioni ripetute dalla memoria in millisecondi; chiavi canoniche e lock single-flight garantiscono che ogni prodotto venga analizzato una sola volta, anche sotto forte carico concorrente.",
+  "arch.5.m": "REDIS · CACHE L2 · SINGLE-FLIGHT",
+  "rep.titleLabel": "Titolo del report"
 };
 
 export default dict;

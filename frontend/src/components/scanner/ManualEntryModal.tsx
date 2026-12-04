@@ -49,6 +49,9 @@ export function ManualEntryModal({ open, photo, onClose, onSubmit }: {
   const [name, setName] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
   const [filled, setFilled] = useState<Set<string>>(new Set());
+  /** Fields the photo didn't give: set to 0 and marked, so one tap checks the product. */
+  const [zeroed, setZeroed] = useState<Set<string>>(new Set());
+  const submitRef = useRef<HTMLButtonElement>(null);
   const [ingredients, setIngredients] = useState("");
   const [ocr, setOcr] = useState<Ocr>(() => (photo ? { state: "reading", progress: 0, preview: URL.createObjectURL(photo) } : { state: "idle" }));
   const fileRef = useRef<HTMLInputElement>(null);
@@ -59,8 +62,17 @@ export function ManualEntryModal({ open, photo, onClose, onSubmit }: {
       const res = await readLabel(file, (p) => setOcr({ state: "reading", progress: p, preview }));
       const next: Record<string, string> = {};
       for (const [k, v] of Object.entries(res.nutrition)) next[k] = String(v).replace(".", lang === "en" ? "." : ",");
-      setValues((old) => ({ ...old, ...next }));
+      const missing = res.found > 0 ? FIELDS.map((f) => f.key as string).filter((k) => !(k in next)) : [];
+      setValues((old) => ({ ...old, ...Object.fromEntries(missing.filter((k) => !old[k]?.trim()).map((k) => [k, "0"])), ...next }));
       setFilled(new Set(Object.keys(next)));
+      setZeroed(new Set(missing));
+      if (res.found > 0) {
+        // jump straight to the check button once the fields are on screen
+        window.setTimeout(() => {
+          submitRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+          submitRef.current?.focus({ preventScroll: true });
+        }, 250);
+      }
       if (res.ingredients) setIngredients(res.ingredients);
       setOcr(res.found > 0 ? { state: "done", found: res.found, preview, text: res.text, basis: res.basis, us: res.usPanel } : { state: "failed", preview, text: res.text });
     } catch {
@@ -148,6 +160,11 @@ export function ManualEntryModal({ open, photo, onClose, onSubmit }: {
             <span className="text-[14px] text-ink">{t("me.per100")}</span>
             <span className="text-right text-[12px] text-ink-faint">{filled.size ? t("me.checkFilled") : t("me.key3")}</span>
           </div>
+          {zeroed.size > 0 && (
+            <p className="mb-2 flex items-start gap-2 rounded-xl border border-warn/40 bg-warn/10 px-3 py-2 text-[12px] leading-relaxed text-ink">
+              <span className="mt-1 size-2 shrink-0 rounded-full bg-warn" /> {t("me.zeroed")}
+            </p>
+          )}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {FIELDS.map((f) => (
               <label key={f.key} className="block">
@@ -159,9 +176,11 @@ export function ManualEntryModal({ open, photo, onClose, onSubmit }: {
                     onChange={(e) => {
                       setValues((v) => ({ ...v, [f.key]: e.target.value.slice(0, 8) }));
                       setFilled((s) => { const n = new Set(s); n.delete(f.key); return n; });
+                      setZeroed((s) => { const n = new Set(s); n.delete(f.key); return n; });
                     }}
                     aria-invalid={Number.isNaN(parsed[f.key])}
-                    className={clsx(INPUT, "pr-11 font-mono num aria-[invalid=true]:border-fail", filled.has(f.key) && "border-signal bg-signal/10")}
+                    className={clsx(INPUT, "pr-11 font-mono num aria-[invalid=true]:border-fail", filled.has(f.key) && "border-signal bg-signal/10", zeroed.has(f.key) && "border-warn/70 bg-warn/10 text-ink-dim")}
+                    title={zeroed.has(f.key) ? t("me.zeroed") : undefined}
                   />
                   <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[11px] text-ink-faint">{f.unit}</span>
                 </div>
@@ -178,7 +197,7 @@ export function ManualEntryModal({ open, photo, onClose, onSubmit }: {
             <pre data-ocr-text className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap rounded-xl border border-line bg-canvas p-3 font-mono text-[11px]">{ocr.text}</pre>
           </details>
         ) : null}
-        <button type="submit" disabled={invalid || empty || reading} className="btn-signal w-full disabled:opacity-40">
+        <button ref={submitRef} type="submit" disabled={invalid || empty || reading} className="btn-signal w-full scroll-mb-6 focus-visible:ring-4 focus-visible:ring-signal/40 focus:ring-4 focus:ring-signal/40 disabled:opacity-40">
           {t("me.submit")}
         </button>
         {empty && !reading && <p className="text-center text-[12px] text-ink-faint">{t("me.need")}</p>}

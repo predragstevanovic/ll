@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { getCountry } from "@/lib/country";
 import { aiEnabled, analyzeLabel, confirmScan, markAiOff } from "@/lib/api";
 import { barcodeFromImage } from "@/lib/barcode";
@@ -34,7 +34,11 @@ export function useLabelLens() {
   const [aiReady, setAiReady] = useState(false);
   useEffect(() => { void aiEnabled().then(setAiReady); }, []);
   const [rules, setRulesState] = useState<RuleProfile>(() => withVersion(DEFAULT_RULES));
-  const [phase, setPhase] = useState<Phase>("idle");
+  /** `reveal` bumps on every finished scan, so the page can bring the recommendation into view. Rule edits don't bump it. */
+  const [{ phase, reveal }, setPhase] = useReducer(
+    (st: { phase: Phase; reveal: number }, p: Phase) => ({ phase: p, reveal: p === "done" ? st.reveal + 1 : st.reveal }),
+    { phase: "idle", reveal: 0 },
+  );
   const [scan, setScan] = useState<ScanView | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [recent, setRecent] = useState<ScanView[]>([]);
@@ -217,7 +221,6 @@ export function useLabelLens() {
 
   const openProduct = useCallback((product: OffProduct) => {
     void show({ kind: "off", product, fetchMs: 0 });
-    document.getElementById("verdict")?.scrollIntoView({ behavior: "smooth" });
   }, [show]);
 
   const toggleCompare = useCallback((s: Subject) => {
@@ -249,7 +252,7 @@ export function useLabelLens() {
       : null;
 
   return {
-    rules, setRules, phase, scan, error, recent, upload, alternatives, compare,
+    rules, setRules, phase, reveal, scan, error, recent, upload, alternatives, compare,
     ocrRequest, clearOcr: () => setOcrRequest(null),
     scanFile, scanBarcode, submitManual, confirm, openRecent, removeRecent, clearRecent, openProduct, toggleCompare, reset, apiConfigured: aiReady,
   };

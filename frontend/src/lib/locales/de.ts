@@ -334,7 +334,7 @@ const dict: Partial<Record<Key, string>> = {
   "rep.open": "Öffnen",
   "rep.saveError": "Speichern fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.",
   "rep.kicker": "PRODUKTBERICHT",
-  "rep.titlePh": "Berichtstitel, z. B. Wocheneinkauf",
+  "rep.titlePh": "z. B. Wocheneinkauf",
   "rep.date": "Datum",
   "rep.products": "Produkte",
   "rep.author": "Autor",
@@ -502,7 +502,12 @@ const dict: Partial<Record<Key, string>> = {
   "rs.def.breakfast": "Frühstück",
   "rs.def.snacks": "Snacks",
   "rs.def.drinks": "Getränke",
-  "rs.def.kids": "Für die Kinder"
+  "rs.def.kids": "Für die Kinder",
+  "me.zeroed": "Orange Felder wurden auf dem Foto nicht gefunden und auf 0 gesetzt. Korrigiere sie, wenn die Packung einen Wert zeigt.",
+  "arch.5.t": "Redis-Cache mit hohem Durchsatz",
+  "arch.5.b": "Eine Redis-Schicht zwischen App und KI-Modell liefert wiederholte Scans in Millisekunden aus dem Speicher; kanonische Schlüssel und Single-Flight-Sperren sorgen dafür, dass jedes Produkt auch unter hoher paralleler Last nur einmal analysiert wird.",
+  "arch.5.m": "REDIS · L2-CACHE · SINGLE-FLIGHT",
+  "rep.titleLabel": "Berichtstitel"
 };
 
 export default dict;
