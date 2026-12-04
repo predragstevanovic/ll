@@ -89,7 +89,8 @@ export function ruleFingerprint(r: RuleProfile): number {
     h ^= canonical.charCodeAt(i);
     h = Math.imul(h, 0x01000193);
   }
-  return h >>> 0;
+  // 31 bits: the backend and the audit table store it as a signed int.
+  return (h >>> 1) || 1;
 }
 
 export function withVersion(r: RuleProfile): RuleProfile {
