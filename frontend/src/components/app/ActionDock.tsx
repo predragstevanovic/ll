@@ -2,7 +2,9 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { FileText, ScanBarcode } from "lucide-react";
+import { FileText, LogIn, ScanBarcode } from "lucide-react";
+import { useAuth } from "@/lib/auth";
+import { supabaseConfigured } from "@/lib/supabase";
 import { useT } from "@/lib/i18n";
 import { useReport } from "@/lib/report";
 
@@ -15,6 +17,7 @@ export function ActionDock() {
   const path = usePathname();
   const router = useRouter();
   const { items } = useReport();
+  const { ready, session } = useAuth();
   if (path.startsWith("/login")) return null;
 
   const scan = () => {
@@ -50,6 +53,12 @@ export function ActionDock() {
             )}
           </AnimatePresence>
         </a>
+        {supabaseConfigured && ready && !session && (
+          <a href="/login" className="flex h-12 items-center gap-2 rounded-full px-4 text-[14px] text-ink transition hover:bg-panel-2" aria-label={t("auth.signIn")}>
+            <LogIn className="size-5" />
+            <span className="hidden sm:inline">{t("auth.signIn")}</span>
+          </a>
+        )}
       </div>
     </motion.div>
   );

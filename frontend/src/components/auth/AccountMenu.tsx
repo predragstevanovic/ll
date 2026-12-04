@@ -24,8 +24,8 @@ export function AccountMenu() {
   if (!supabaseConfigured || !ready) return null;
   if (!session) {
     return (
-      <a href="/login" className="flex h-9 items-center gap-1.5 rounded-full border border-line px-3.5 text-[13px] text-ink transition hover:border-line-strong">
-        <LogIn className="size-4" /> <span className="hidden sm:inline">{t("auth.signIn")}</span>
+      <a href="/login" className="flex h-9 items-center gap-1.5 rounded-full bg-signal px-3.5 text-[13px] font-medium text-carbon shadow-[0_8px_24px_-10px_rgb(110_170_0/0.7)] transition hover:brightness-105">
+        <LogIn className="size-4" /> {t("auth.signIn")}
       </a>
     );
   }

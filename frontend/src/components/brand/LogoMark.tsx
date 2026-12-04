@@ -13,11 +13,12 @@ export function LogoMark({ size = 28, className, draw }: { size?: number; classN
   );
 }
 
-export function Wordmark() {
+/** `compact`: only the mark on narrow phones, so the header has room for the account button. */
+export function Wordmark({ compact = false }: { compact?: boolean }) {
   return (
     <span className="flex items-center gap-2.5 text-ink">
       <LogoMark size={26} />
-      <span className="font-display text-[17px] font-bold tracking-[-0.03em]">
+      <span className={clsx("font-display text-[17px] font-bold tracking-[-0.03em]", compact && "hidden min-[420px]:inline")}>
         LabelLens<span className="text-signal-ink">.</span>
       </span>
     </span>

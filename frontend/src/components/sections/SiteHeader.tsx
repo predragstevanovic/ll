@@ -43,7 +43,7 @@ export function SiteHeader() {
           scrolled ? "border-line bg-[var(--glass)] shadow-[0_10px_40px_-20px_rgb(0_0_0/0.25)] backdrop-blur-xl" : "border-transparent",
         )}
       >
-        <Link href="/#top" aria-label="LabelLens home"><Wordmark /></Link>
+        <Link href="/#top" aria-label="LabelLens home"><Wordmark compact /></Link>
         <nav className="hidden items-center gap-1 md:flex">
           {NAV.map(([n, label, href]) => (
             <Link key={href} href={href} className="group relative rounded-full px-4 py-2 font-mono text-[12px] tracking-[0.06em] text-ink-dim transition hover:text-ink">
