@@ -1,0 +1,16 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+environment_variables.md
+
+# Build / deps
+node_modules/
+.next/
+dist/
+target/
+build/
+.vercel/
+*.log
+.DS_Store
+label lense.jpg
