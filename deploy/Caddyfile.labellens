@@ -1,0 +1,17 @@
+labellens.138-2-169-195.sslip.io {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	request_body {
+		max_size 12MB
+	}
+	reverse_proxy labellens-api:8080 {
+		header_up X-Forwarded-Proto {scheme}
+		health_uri /actuator/health/liveness
+		health_interval 20s
+	}
+}

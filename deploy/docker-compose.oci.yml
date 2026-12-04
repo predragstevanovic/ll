@@ -1,0 +1,47 @@
+# LabelLens on the shared Oracle VM. Joins the existing Caddy network (deploy_default);
+# no host ports are published - Caddy terminates TLS and proxies to labellens-api:8080.
+services:
+  labellens-redis:
+    image: redis:7-alpine
+    container_name: labellens-redis
+    command: ["redis-server", "--maxmemory", "384mb", "--maxmemory-policy", "allkeys-lru", "--save", "", "--appendonly", "no"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 448m
+    networks: [edge]
+
+  labellens-api:
+    build: ../backend
+    image: labellens-api:latest
+    container_name: labellens-api
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      REDIS_URL: redis://labellens-redis:6379
+    depends_on:
+      labellens-redis:
+        condition: service_healthy
+    expose:
+      - "8080"
+    deploy:
+      resources:
+        limits:
+          memory: 900m
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health/liveness"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks: [edge]
+
+networks:
+  edge:
+    external: true
+    name: deploy_default
