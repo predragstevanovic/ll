@@ -92,7 +92,7 @@ function computeStates(phase: Phase, scan: ScanView | null, tick: number): Recor
     return out;
   }
 
-  out.L1 = { state: "done", outcome: scan.source === "DEMO" ? "demo sample" : "MISS", ms: 0 };
+  out.L1 = { state: "done", outcome: "MISS", ms: 0 };
   for (const s of STAGES.slice(1)) out[s.id] = { state: "skipped" };
   for (const step of scan.trace.steps) {
     out[step.name] = { state: step.name === "HITL_GATE" && step.outcome.startsWith("PENDING") ? "hold" : "done", outcome: step.outcome, ms: step.ms };

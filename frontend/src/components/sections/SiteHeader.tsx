@@ -16,6 +16,7 @@ const NAV = [
   ["02", "nav.verdict", "/#verdict"],
   ["03", "nav.how", "/#how"],
   ["04", "nav.hood", "/#telemetry"],
+  ["05", "nav.report", "/report"],
 ] as const;
 
 /** Glass header that hides while scrolling down and returns on scroll up. */

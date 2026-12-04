@@ -162,7 +162,7 @@ export async function searchCategory(p: OffProduct, signal?: AbortSignal, countr
   if (!category) return [];
   const key = country ? `${country}:${category}` : category;
   const cached = categoryCache.get(key) ?? readSession(key);
-  if (cached) return dedupe(cached, p);
+  if (cached) return dedupe(cached, p).filter((x) => sameKind(x, p));
   // Products sold where the shopper is; the worldwide list fills in when the country has few.
   const where = country ? `&countries_tags_en=${encodeURIComponent(country)}` : "";
   const url = `${BASE}/api/v2/search?categories_tags=${encodeURIComponent(category)}${where}&fields=${FIELDS}&page_size=40&sort_by=popularity_key`;
@@ -173,11 +173,28 @@ export async function searchCategory(p: OffProduct, signal?: AbortSignal, countr
   }
   if (!res.ok) throw new Error(`search ${res.status}`);
   const body = (await res.json()) as { products?: OffProduct[] };
-  let list = body.products ?? [];
+  // The search API can silently ignore a filter: keep only real members of the category.
+  let list = (body.products ?? []).filter((x) => x.categories_tags?.includes(category) || x.compared_to_category === category);
   if (country && list.length < 8) list = [...list, ...(await searchCategory(p, signal).catch(() => []))];
   categoryCache.set(key, list);
   try { sessionStorage.setItem(`off:cat:${key}`, JSON.stringify(list)); } catch { /* quota */ }
-  return dedupe(list, p);
+  return dedupe(list, p).filter((x) => sameKind(x, p));
+}
+
+/**
+ * Open data is noisy (a hot sauce tagged as a sweet spread): a swap must share
+ * the product's comparison category and most of its category path.
+ */
+function sameKind(x: OffProduct, p: OffProduct) {
+  if (p.compared_to_category && x.compared_to_category && x.compared_to_category !== p.compared_to_category) return false;
+  // A swap with a wildly different energy is mislabelled data, not a real alternative.
+  const ek = (q: OffProduct) => Number(q.nutriments?.["energy-kcal_100g"] ?? NaN);
+  if (ek(p) > 50 && !(ek(x) >= ek(p) * 0.35)) return false;
+  const a = new Set(p.categories_tags ?? []);
+  const b = x.categories_tags ?? [];
+  if (a.size < 2) return true;
+  const shared = b.filter((c) => a.has(c)).length;
+  return shared / new Set([...a, ...b]).size >= 0.4;
 }
 
 function readSession(category: string): OffProduct[] | null {

@@ -47,13 +47,13 @@ export function useLabelLens() {
 
   useEffect(() => {
     l1.loadProfile().then((p) => p && setRulesState(normalizeRules(p))).catch(() => {});
-    l1.recentScans().then(setRecent).catch(() => {});
+    l1.recentScans().then((r) => setRecent(r.filter(notDemo))).catch(() => {});
   }, []);
 
   const remember = useCallback(async (view: ScanView, ruleVersion: number) => {
-    if (view.state !== "COMPLETE" || view.source === "DEMO") return;
+    if (view.state !== "COMPLETE") return;
     await l1.putScan(view, view.subject ? 0 : ruleVersion).catch(() => {});
-    setRecent(await l1.recentScans().catch(() => []));
+    setRecent((await l1.recentScans().catch(() => [])).filter(notDemo));
   }, []);
 
   /** Rule change: anything evaluated on the device re-runs immediately. */
@@ -190,12 +190,6 @@ export function useLabelLens() {
     void show({ kind: "manual", entry });
   }, [show]);
 
-  const runDemo = useCallback(() => {
-    begin();
-    setUpload(null);
-    setPhase("analyzing");
-    window.setTimeout(() => void show({ kind: "demo" }), 1100);
-  }, [show]);
 
   const openRecent = useCallback((view: ScanView) => {
     setError(null);
@@ -243,7 +237,7 @@ export function useLabelLens() {
   return {
     rules, setRules, phase, scan, error, recent, upload, alternatives, compare,
     ocrRequest, clearOcr: () => setOcrRequest(null),
-    scanFile, scanBarcode, submitManual, confirm, runDemo, openRecent, openProduct, toggleCompare, reset, apiConfigured: aiReady,
+    scanFile, scanBarcode, submitManual, confirm, openRecent, openProduct, toggleCompare, reset, apiConfigured: aiReady,
   };
 }
 
@@ -255,4 +249,9 @@ function mergeClientRules(view: ScanView, rules: RuleProfile): ScanView {
   const triggeredRules = [...base, ...extra];
   const status = extra.reduce((s, r) => worst(s, r.severity), base.reduce((s, r) => worst(s, r.severity), "PASS" as NonNullable<ScanView["status"]>));
   return { ...view, triggeredRules, status };
+}
+
+/** Entries saved by the removed demo sample (older versions) stay out of the list. */
+function notDemo(v: ScanView) {
+  return (v.source as string) !== "DEMO" && (v.subject as { kind: string } | undefined)?.kind !== "demo";
 }

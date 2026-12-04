@@ -3,13 +3,13 @@
 import { useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
 import clsx from "clsx";
-import { ArrowRight, Camera, ImageUp, Loader2, ScanBarcode, Sparkles } from "lucide-react";
+import { ArrowRight, Camera, ImageUp, Loader2, ScanBarcode } from "lucide-react";
 import type { Phase, UploadStats } from "@/hooks/useLabelLens";
 
 const BUSY: Phase[] = ["preparing", "lookup", "analyzing", "confirming"];
 const BUSY_LABEL = { preparing: "cap.busy.preparing", lookup: "cap.busy.lookup", analyzing: "cap.busy.analyzing", confirming: "cap.busy.confirming" } as const;
 
-export function CaptureZone({ phase, upload, apiConfigured, onFile, onBarcode, onScanCamera, onManual, onDemo }: {
+export function CaptureZone({ phase, upload, apiConfigured, onFile, onBarcode, onScanCamera, onManual }: {
   phase: Phase;
   upload: UploadStats | null;
   apiConfigured: boolean;
@@ -17,7 +17,6 @@ export function CaptureZone({ phase, upload, apiConfigured, onFile, onBarcode, o
   onBarcode: (code: string) => void;
   onScanCamera: () => void;
   onManual: () => void;
-  onDemo: () => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [question, setQuestion] = useState("");
@@ -104,9 +103,6 @@ export function CaptureZone({ phase, upload, apiConfigured, onFile, onBarcode, o
                 </button>
                 <button onClick={onManual} className="btn-ghost h-10 px-4 text-[14px]">
                   <Camera className="size-4" /> {t("cap.manual")}
-                </button>
-                <button onClick={onDemo} className="inline-flex h-10 items-center gap-2 rounded-full px-3 font-mono text-[11px] tracking-[0.1em] text-ink-dim transition hover:bg-signal/15 hover:text-ink">
-                  <Sparkles className="size-4" /> {t("cap.demo")}
                 </button>
               </div>
               <p className="font-mono text-[10px] leading-relaxed tracking-[0.08em] text-ink-faint">

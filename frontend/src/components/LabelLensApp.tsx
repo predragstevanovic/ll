@@ -77,7 +77,6 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
                 onBarcode={(c) => onCode(c)}
                 onScanCamera={() => setScannerOpen(true)}
                 onManual={openManual}
-                onDemo={ll.runDemo}
               />
               {ll.error && (
                 <div role="alert" className="rounded-2xl border border-fail/40 bg-fail/5 px-5 py-4">
@@ -104,7 +103,7 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
           </ErrorBoundary>
           <div className="flex flex-col gap-5">
             <ErrorBoundary label="Rules"><RulesPanel rules={ll.rules} onChange={ll.setRules} /></ErrorBoundary>
-            <ErrorBoundary label="History"><RecentScans scans={ll.recent} onOpen={ll.openRecent} /></ErrorBoundary>
+            <ErrorBoundary label="History"><RecentScans scans={ll.recent} onOpen={ll.openRecent} rules={ll.rules} /></ErrorBoundary>
           </div>
         </div>
       </section>
@@ -114,7 +113,7 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
         <ErrorBoundary label="Verdict">
           {ll.scan?.state === "COMPLETE" ? (
             <>
-              <VerdictPanel scan={ll.scan} rules={ll.rules} inCompare={inCompare} onCompare={subject && subject.kind !== "demo" ? () => ll.toggleCompare(subject) : undefined} />
+              <VerdictPanel scan={ll.scan} rules={ll.rules} inCompare={inCompare} onCompare={subject ? () => ll.toggleCompare(subject) : undefined} />
               {ll.alternatives && <Alternatives data={ll.alternatives} onOpen={ll.openProduct} />}
             </>
           ) : (

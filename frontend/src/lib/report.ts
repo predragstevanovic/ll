@@ -1,7 +1,9 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { getCountry } from "./country";
 import type { T } from "./i18n";
+import { fetchProduct, rankAlternatives, searchCategory } from "./off";
 import { ruleText } from "./ruleText";
 import type { NutritionFacts, RuleProfile, ScanView, Status, TriggeredRule } from "./types";
 
@@ -19,6 +21,16 @@ export interface ReportItem {
   hits: TriggeredRule[];
   categoryId: number | null;
   addedAt: number;
+  /** Better product from the same category, found on demand for WARN/FAIL items. */
+  swap?: Swap | null;
+}
+
+export interface Swap {
+  name: string;
+  barcode: string;
+  status: Status;
+  imageUrl: string | null;
+  nutriscore: string | null;
 }
 
 export interface ReportDraft {
@@ -101,6 +113,15 @@ export const report = {
     const cur = read();
     write({ ...cur, items: cur.items.map((i) => (i.key === key ? { ...i, categoryId } : i)) });
   },
+  setSwap: (key: string, swap: Swap | null) => {
+    const cur = read();
+    write({ ...cur, items: cur.items.map((i) => (i.key === key ? { ...i, swap } : i)) });
+  },
+  addMany(scans: ScanView[], rules: RuleProfile): number {
+    let n = 0;
+    for (const s of scans) if (s.status && !report.has(itemKey(s)) && report.add(s, rules)) n++;
+    return n;
+  },
   patch: (p: Partial<ReportDraft>) => write({ ...read(), ...p }),
   load: (d: ReportDraft) => write({ ...EMPTY, ...d }),
   clear: () => write(EMPTY),
@@ -137,4 +158,58 @@ export function conclusion(items: ReportItem[], t: T): { headline: string; buy: 
   const top = topIssues(items, t);
   const issues = top.length ? t("rep.issues", { x: top.map(([k, n]) => t("rep.issueN", { k, n })).join(", ") }) : "";
   return { headline, buy: pass.map((i) => i.name), limit: warn.map(why), avoid: fail.map(why), issues };
+}
+
+/**
+ * 0–100 per product, always consistent with its verdict: fits 80–100,
+ * borderline 45–75, avoid 0–40. Each extra problem lowers it inside the band.
+ */
+export function itemScore(i: ReportItem) {
+  const fails = i.hits.filter((h) => h.severity === "FAIL").length;
+  const warns = i.hits.filter((h) => h.severity === "WARN").length;
+  if (i.status === "FAIL") return Math.max(0, 40 - 12 * Math.max(0, fails - 1) - 4 * warns);
+  if (i.status === "WARN") return Math.max(45, 75 - 10 * Math.max(0, warns - 1));
+  return Math.max(80, 100 - 5 * warns);
+}
+
+/** The basket score: mean of the product scores. */
+export function basketScore(items: ReportItem[]) {
+  if (!items.length) return 0;
+  return Math.round(items.reduce((s, i) => s + itemScore(i), 0) / items.length);
+}
+
+export const scoreTier = (n: number) => (n >= 80 ? "great" : n >= 60 ? "good" : n >= 40 ? "fair" : "poor");
+
+/**
+ * Best swap for a product, judged by the report's rules: same category,
+ * sold in the shopper's country first. null when nothing does better.
+ */
+export async function findSwap(item: ReportItem, rules: RuleProfile): Promise<Swap | null> {
+  if (!item.barcode) return null;
+  const product = await fetchProduct(item.barcode);
+  const candidates = await searchCategory(product, undefined, getCountry().off);
+  const best = rankAlternatives(candidates, product, rules, item.status)[0];
+  if (!best) return null;
+  return {
+    name: best.name,
+    barcode: best.product.code,
+    status: best.status,
+    imageUrl: best.product.image_front_small_url ?? best.product.image_front_url ?? null,
+    nutriscore: best.product.nutriscore_grade && /^[a-e]$/.test(best.product.nutriscore_grade) ? best.product.nutriscore_grade : null,
+  };
+}
+
+/** Spreadsheet export (semicolon-separated, opens directly in Excel with EU locale). */
+export function toCsv(items: ReportItem[], t: T, categoryName: (id: number | null) => string) {
+  const head = ["name", "brand", "barcode", "category", "verdict", "score", "sugar_g", "salt_g", "fat_g", "saturates_g", "kcal", "reasons", "swap"];
+  const esc = (v: unknown) => {
+    const x = v == null ? "" : String(v);
+    return /[;"\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x;
+  };
+  const rows = items.map((i) => [
+    i.name, i.brand, i.barcode, categoryName(i.categoryId), i.status, itemScore(i),
+    i.nutrition.sugarG, i.nutrition.saltG, i.nutrition.fatG, i.nutrition.saturatedFatG, i.nutrition.energyKcal,
+    [...new Set(i.hits.map((h) => ruleText(h, t)))].join(" | "), i.swap?.name ?? "",
+  ].map(esc).join(";"));
+  return "﻿" + [head.join(";"), ...rows].join("\n");
 }

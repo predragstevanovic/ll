@@ -418,7 +418,7 @@ html.theme-fade *::after {
 /* ───────────── Print (reports) ───────────── */
 @media print {
   @page { size: A4; margin: 14mm 12mm; }
-  html, body { background: #fff !important; color: #000 !important; }
+  html, html.dark, body, html.dark body { background: #fff !important; color: #000 !important; color-scheme: light; }
   .grain, [data-scroll-progress] { display: none !important; }
   .report-paper { box-shadow: none !important; }
   .report-paper .text-pass { color: #047857 !important; }
@@ -430,4 +430,9 @@ html.theme-fade *::after {
   .report-paper .bg-canvas { background: #fff !important; }
   .report-paper .text-signal-ink { color: #3f6200 !important; }
   tr, .break-inside-avoid { break-inside: avoid; }
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  .report-compact .report-row td { padding-top: 4px !important; padding-bottom: 4px !important; }
+  .report-compact .report-img { width: 24px !important; height: 24px !important; }
+  .report-compact .report-reasons { font-size: 10px !important; }
 }
+.report-compact .report-row td { padding-top: 0.5rem; padding-bottom: 0.5rem; }

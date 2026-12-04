@@ -96,7 +96,7 @@ export interface ProductMeta {
 
 /** What the UI renders: the server response plus where it came from. */
 export interface ScanView extends ScanResponse {
-  source: "NETWORK" | "L1" | "DEMO" | "OFF" | "MANUAL";
+  source: "NETWORK" | "L1" | "OFF" | "MANUAL";
   clientHash: string;
   thumbnail?: string;
   savedAt: number;

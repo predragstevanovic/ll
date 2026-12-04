@@ -1,27 +1,43 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
-import { Check, CircleAlert, CircleCheck, CircleX, FileText, Loader2, Printer, Save, ScanBarcode, Trash2, X } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import {
+  ArrowRight, Check, CircleAlert, CircleCheck, CircleX, Download, FileText, Link2, Loader2, Printer, Repeat2,
+  Save, ScanBarcode, Settings2, Trash2, X,
+} from "lucide-react";
 import { LogoMark } from "@/components/brand/LogoMark";
 import { useAuth } from "@/lib/auth";
 import { useCategories } from "@/lib/categories";
 import { useT } from "@/lib/i18n";
-import { byVerdict, conclusion, report, useReport, type ReportDraft, type ReportItem } from "@/lib/report";
+import {
+  basketScore, byVerdict, conclusion, findSwap, itemScore, report, scoreTier, toCsv, useReport,
+  type ReportDraft, type ReportItem,
+} from "@/lib/report";
 import { ruleText } from "@/lib/ruleText";
-import { supabase, supabaseConfigured } from "@/lib/supabase";
+import { supabase, supabaseConfigured, type Category } from "@/lib/supabase";
+import { trafficLights, type Band } from "@/lib/traffic";
 import type { Status } from "@/lib/types";
 
 const ICON = { PASS: CircleCheck, WARN: CircleAlert, FAIL: CircleX } as const;
 const TONE = { PASS: "text-pass", WARN: "text-warn", FAIL: "text-fail" } as const;
+const BAND_CELL: Record<Band, string> = {
+  LOW: "bg-pass/12 text-pass",
+  MEDIUM: "bg-warn/12 text-warn",
+  HIGH: "bg-fail/12 text-fail",
+};
 const NUM = (v: number | null | undefined) => (v == null ? "—" : v.toLocaleString("sr-RS", { maximumFractionDigits: 1 }));
 
+type Saved = ReportDraft & { id: string; created_at: string; owner?: string };
+interface PrintOpts { images: boolean; reasons: boolean; swaps: boolean; compact: boolean }
+
 /**
- * Report of several products with a conclusion: what fits, what to limit,
- * what to avoid. The draft lives on the device; signed-in users save it to
- * the database. Saved reports open read-only (`?id=`). Print-ready (A4).
+ * Report of several products: basket score, conclusion (buy / limit / avoid),
+ * smart swaps, traffic-light table. Draft lives on the device; signed-in users
+ * save it. Saved reports open read-only (`?id=`). Print-ready (A4, page numbers).
  */
 export function ReportView() {
   const { t, lang } = useT();
@@ -29,25 +45,28 @@ export function ReportView() {
   const draft = useReport();
   const { session, account } = useAuth();
   const { items: categories } = useCategories();
-  const [saved, setSaved] = useState<(ReportDraft & { id: string; created_at: string; owner?: string }) | null>(null);
+  const [saved, setSaved] = useState<Saved | null>(null);
   const [loadingSaved, setLoadingSaved] = useState(false);
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [savedId, setSavedId] = useState<string | null>(null);
   const [today, setToday] = useState<Date | null>(null);
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- the date is client-only (prerender-safe)
-  useEffect(() => setToday(new Date()), []);
+  const [group, setGroup] = useState<"verdict" | "category">("verdict");
+  const [opts, setOpts] = useState<PrintOpts>({ images: true, reasons: true, swaps: true, compact: false });
+  const [swapping, setSwapping] = useState<{ done: number; total: number } | null>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the date is client-only (prerender-safe)
+    setToday(new Date());
     const id = new URLSearchParams(location.search).get("id");
     if (!id || !supabaseConfigured) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- load once from the URL
     setLoadingSaved(true);
     void (async () => {
       const sb = supabase();
       const { data } = await sb.from("reports").select("id,title,note,items,rules,created_at,owner_id").eq("id", id).maybeSingle();
       if (data) {
         const { data: o } = await sb.from("app_users").select("display_name,email").eq("id", data.owner_id).maybeSingle();
-        setSaved({ ...(data as unknown as ReportDraft & { id: string; created_at: string }), owner: o?.display_name ?? o?.email ?? undefined });
+        setSaved({ ...(data as unknown as Saved), owner: o?.display_name ?? o?.email ?? undefined });
       }
       setLoadingSaved(false);
     })();
@@ -57,15 +76,48 @@ export function ReportView() {
   const doc = saved ?? draft;
   const items = useMemo(() => [...doc.items].sort(byVerdict), [doc.items]);
   const c = useMemo(() => conclusion(items, t), [items, t]);
-  const cats = new Map(categories.map((x) => [x.id, x]));
+  const score = basketScore(items);
+  const cats = useMemo(() => new Map(categories.map((x) => [x.id, x])), [categories]);
   const when = saved ? new Date(saved.created_at) : today;
   const date = when?.toLocaleDateString(lang === "sr" ? "sr-Latn-RS" : "en-GB", { day: "numeric", month: "long", year: "numeric" });
   const title = doc.title || t("rep.untitled");
+  const swapsFound = items.filter((i) => i.swap);
+  const swappable = items.filter((i) => i.status !== "PASS" && i.barcode && i.swap === undefined);
+
+  const groups = useMemo(() => {
+    if (group === "verdict") return [{ key: "all", label: "", items }];
+    const by = new Map<string, ReportItem[]>();
+    for (const it of items) {
+      const k = it.categoryId != null && cats.has(it.categoryId) ? String(it.categoryId) : "none";
+      by.set(k, [...(by.get(k) ?? []), it]);
+    }
+    return [...by.entries()]
+      .map(([k, list]) => ({ key: k, label: k === "none" ? t("rep.noCategory") : cats.get(Number(k))!.name, color: cats.get(Number(k))?.color, items: list }))
+      .sort((a, b) => (a.key === "none" ? 1 : b.key === "none" ? -1 : a.label.localeCompare(b.label)));
+  }, [group, items, cats, t]);
+
+  const runSwaps = async () => {
+    const rules = draft.rules;
+    if (!rules || !swappable.length) return;
+    setSwapping({ done: 0, total: swappable.length });
+    for (const [i, it] of swappable.entries()) {
+      const swap = await findSwap(it, rules).catch(() => null);
+      report.setSwap(it.key, swap);
+      setSwapping({ done: i + 1, total: swappable.length });
+    }
+    setSwapping(null);
+  };
 
   const save = async () => {
     if (!session) { router.push("/login?next=/report"); return; }
     setStatus("saving");
-    const text = [c.headline, c.buy.length ? `${t("rep.buy")}: ${c.buy.join(", ")}` : "", c.limit.length ? `${t("rep.limit")}: ${c.limit.join(" · ")}` : "", c.avoid.length ? `${t("rep.avoid")}: ${c.avoid.join(" · ")}` : "", c.issues].filter(Boolean).join("\n");
+    const text = [
+      c.headline,
+      c.buy.length ? `${t("rep.buy")}: ${c.buy.join(", ")}` : "",
+      c.limit.length ? `${t("rep.limit")}: ${c.limit.join(" · ")}` : "",
+      c.avoid.length ? `${t("rep.avoid")}: ${c.avoid.join(" · ")}` : "",
+      c.issues,
+    ].filter(Boolean).join("\n");
     const { data, error } = await supabase()
       .from("reports")
       .insert({ title, note: draft.note || null, conclusion: text, items: draft.items, rules: draft.rules })
@@ -76,38 +128,48 @@ export function ReportView() {
     setStatus("saved");
   };
 
+  const exportCsv = () => {
+    const csv = toCsv(items, t, (id) => (id != null ? cats.get(id)?.name ?? "" : ""));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    a.download = `${title.replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase() || "labellens"}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  const copyLink = async () => {
+    const id = saved?.id ?? savedId;
+    if (!id) return;
+    await navigator.clipboard.writeText(`${location.origin}/report?id=${id}`).catch(() => {});
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1800);
+  };
+
   if (loadingSaved) return <div className="flex min-h-[60vh] items-center justify-center"><Loader2 className="size-6 animate-spin text-ink-faint" /></div>;
 
-  if (!items.length) {
-    return (
-      <div className="mx-auto flex min-h-[60vh] max-w-lg flex-col items-center justify-center px-5 text-center">
-        <FileText className="size-10 text-ink-faint" />
-        <h1 className="mt-5 font-display text-3xl font-bold tracking-[-0.03em] text-ink">{t("rep.emptyTitle")}</h1>
-        <p className="mt-3 text-[15px] leading-relaxed text-ink-dim">{t("rep.emptyBody")}</p>
-        <Link href="/?scan=1" className="btn-signal mt-7"><ScanBarcode className="size-4" /> {t("dock.scan")}</Link>
-      </div>
-    );
-  }
+  if (!items.length) return <EmptyReport />;
 
   return (
-    <div className="mx-auto max-w-5xl px-5 pb-40 pt-28 md:px-8 print:max-w-none print:p-0">
-      {/* toolbar */}
+    <div className={clsx("mx-auto max-w-5xl px-5 pb-40 pt-28 md:px-8 print:max-w-none print:p-0", opts.compact && "report-compact")}>
+      {/* ── toolbar ── */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
         <span className="font-mono text-[11px] tracking-[0.14em] text-ink-faint">{readOnly ? t("rep.savedReport") : t("rep.draft")}</span>
-        <div className="flex flex-wrap gap-2">
-          {!readOnly && (
-            <>
-              <button onClick={() => { if (confirm(t("rep.clearQ"))) report.clear(); }} className="btn-ghost h-10 px-4 text-[14px]"><Trash2 className="size-4" /> {t("rep.clear")}</button>
-              {supabaseConfigured && (
-                <button onClick={save} disabled={status === "saving" || status === "saved"} className="btn-ghost h-10 px-4 text-[14px]">
-                  {status === "saving" ? <Loader2 className="size-4 animate-spin" /> : status === "saved" ? <Check className="size-4 text-pass" /> : <Save className="size-4" />}
-                  {status === "saved" ? t("rep.saved") : session ? t("rep.save") : t("rep.loginToSave")}
-                </button>
-              )}
-            </>
+        <div className="flex flex-wrap items-center gap-2">
+          <IconBtn onClick={exportCsv} label={t("rep.csv")}><Download className="size-4" /></IconBtn>
+          {(saved || savedId) && <IconBtn onClick={copyLink} label={copied ? t("act.copied") : t("rep.copyLink")}>{copied ? <Check className="size-4 text-pass" /> : <Link2 className="size-4" />}</IconBtn>}
+          {!readOnly && <IconBtn onClick={() => { if (confirm(t("rep.clearQ"))) report.clear(); }} label={t("rep.clear")}><Trash2 className="size-4" /></IconBtn>}
+          {!readOnly && supabaseConfigured && (
+            <button onClick={save} disabled={status === "saving" || status === "saved"} className="btn-ghost h-10 px-4 text-[14px]">
+              {status === "saving" ? <Loader2 className="size-4 animate-spin" /> : status === "saved" ? <Check className="size-4 text-pass" /> : <Save className="size-4" />}
+              {status === "saved" ? t("rep.saved") : session ? t("rep.save") : t("rep.loginToSave")}
+            </button>
           )}
-          {readOnly && <button onClick={() => { report.load({ title: doc.title, note: doc.note ?? "", items: doc.items, rules: doc.rules }); router.push("/report"); location.reload(); }} className="btn-ghost h-10 px-4 text-[14px]">{t("rep.copyToDraft")}</button>}
-          <button onClick={() => window.print()} className="btn-signal h-10 px-5 text-[14px]"><Printer className="size-4" /> {t("rep.print")}</button>
+          {readOnly && (
+            <button onClick={() => { report.load({ title: doc.title, note: doc.note ?? "", items: doc.items, rules: doc.rules }); setSaved(null); router.replace("/report"); }} className="btn-ghost h-10 px-4 text-[14px]">
+              {t("rep.copyToDraft")}
+            </button>
+          )}
+          <PrintMenu opts={opts} setOpts={setOpts} />
         </div>
       </div>
       {status === "saved" && savedId && (
@@ -117,74 +179,141 @@ export function ReportView() {
       )}
       {status === "error" && <p className="mb-6 rounded-xl border border-fail/40 bg-fail/5 px-4 py-3 text-[14px] text-ink print:hidden">{t("rep.saveError")}</p>}
 
-      {/* paper */}
-      <article className="report-paper rounded-[1.25rem] border border-line bg-panel p-6 md:p-10 print:rounded-none print:border-0 print:bg-white print:p-0 print:text-black">
-        <header className="flex flex-wrap items-start justify-between gap-6 border-b border-line pb-6 print:border-black/20">
+      {/* ── paper ── */}
+      <article className="report-paper rounded-[1.25rem] border border-line bg-panel p-6 md:p-10 print:rounded-none print:border-0 print:bg-white print:p-0">
+        <header className="flex flex-wrap items-start justify-between gap-6 border-b border-line pb-6">
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 font-mono text-[11px] tracking-[0.14em] text-ink-faint print:text-black/60">
+            <div className="flex items-center gap-2 font-mono text-[11px] tracking-[0.14em] text-ink-faint">
               <LogoMark size={18} /> LABELLENS · {t("rep.kicker")}
             </div>
             {readOnly ? (
-              <h1 className="mt-3 font-display text-3xl font-bold tracking-[-0.03em] text-ink print:text-black md:text-4xl">{title}</h1>
+              <h1 className="mt-3 font-display text-3xl font-bold tracking-[-0.03em] text-ink md:text-4xl">{title}</h1>
             ) : (
-              <input
-                value={draft.title}
-                onChange={(e) => report.patch({ title: e.target.value.slice(0, 120) })}
-                placeholder={t("rep.titlePh")}
-                className="mt-3 w-full bg-transparent font-display text-3xl font-bold tracking-[-0.03em] text-ink placeholder:text-ink-faint focus:outline-none print:hidden md:text-4xl"
-              />
+              <>
+                <input
+                  value={draft.title}
+                  onChange={(e) => report.patch({ title: e.target.value.slice(0, 120) })}
+                  placeholder={t("rep.titlePh")}
+                  className="mt-3 w-full bg-transparent font-display text-3xl font-bold tracking-[-0.03em] text-ink placeholder:text-ink-faint focus:outline-none print:hidden md:text-4xl"
+                />
+                <h1 className="mt-3 hidden font-display text-3xl font-bold print:block">{title}</h1>
+              </>
             )}
-            {!readOnly && <h1 className="mt-3 hidden font-display text-3xl font-bold print:block">{title}</h1>}
           </div>
           <dl className="grid grid-cols-[auto_auto] gap-x-4 gap-y-1 text-[13px]">
-            <dt className="text-ink-faint print:text-black/60">{t("rep.date")}</dt><dd className="text-ink print:text-black">{date}</dd>
-            <dt className="text-ink-faint print:text-black/60">{t("rep.products")}</dt><dd className="text-ink num print:text-black">{items.length}</dd>
-            {(saved?.owner || account) && (<><dt className="text-ink-faint print:text-black/60">{t("rep.author")}</dt><dd className="text-ink print:text-black">{saved?.owner ?? account?.display_name ?? account?.email}</dd></>)}
+            <dt className="text-ink-faint">{t("rep.date")}</dt><dd className="text-ink">{date}</dd>
+            <dt className="text-ink-faint">{t("rep.products")}</dt><dd className="text-ink num">{items.length}</dd>
+            {(saved?.owner || account) && (<><dt className="text-ink-faint">{t("rep.author")}</dt><dd className="text-ink">{saved?.owner ?? account?.display_name ?? account?.email}</dd></>)}
           </dl>
         </header>
 
-        {/* conclusion */}
-        <section className="break-inside-avoid border-b border-line py-7 print:border-black/20">
-          <h2 className="font-mono text-[11px] tracking-[0.14em] text-signal-ink print:text-black">{t("rep.conclusion")}</h2>
-          <p className="mt-3 text-[17px] leading-relaxed text-ink print:text-black">{c.headline} {c.issues}</p>
-          <div className="mt-5 grid gap-4 md:grid-cols-3 print:grid-cols-3">
+        {/* ── score + verdict mix ── */}
+        <section className="break-inside-avoid grid items-center gap-6 border-b border-line py-7 md:grid-cols-[auto_1fr]">
+          <ScoreRing value={score} label={t(`rep.tier.${scoreTier(score)}`)} />
+          <div>
+            <h2 className="font-mono text-[11px] tracking-[0.14em] text-signal-ink">{t("rep.conclusion")}</h2>
+            <p className="mt-2 text-[17px] leading-relaxed text-ink">{c.headline} {c.issues}</p>
+            <MixBar items={items} />
+          </div>
+        </section>
+
+        <section className="break-inside-avoid border-b border-line py-7">
+          <div className="grid gap-4 md:grid-cols-3 print:grid-cols-3">
             <Bucket status="PASS" title={t("rep.buy")} lines={c.buy} empty={t("rep.none")} />
             <Bucket status="WARN" title={t("rep.limit")} lines={c.limit} empty={t("rep.none")} />
             <Bucket status="FAIL" title={t("rep.avoid")} lines={c.avoid} empty={t("rep.none")} />
           </div>
+
+          {/* smart swaps */}
+          {(swapsFound.length > 0 || (!readOnly && swappable.length > 0)) && (
+            <div className={clsx("mt-5 rounded-2xl border border-signal/40 bg-signal/[0.06] p-4", !opts.swaps && "print:hidden")}>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="flex items-center gap-2 text-[14px] font-medium text-ink"><Repeat2 className="size-4 text-signal-ink" /> {t("rep.swaps")}</span>
+                {!readOnly && swappable.length > 0 && (
+                  <button onClick={runSwaps} disabled={!!swapping || !draft.rules} className="btn-signal h-9 px-4 text-[13px] print:hidden">
+                    {swapping ? <Loader2 className="size-4 animate-spin" /> : <Repeat2 className="size-4" />}
+                    {swapping ? t("rep.swapping", { d: swapping.done, n: swapping.total }) : t("rep.findSwaps", { n: swappable.length })}
+                  </button>
+                )}
+              </div>
+              {swapsFound.length > 0 ? (
+                <ul className="mt-3 space-y-2">
+                  {swapsFound.map((i) => (
+                    <li key={i.key} className="flex flex-wrap items-center gap-2 text-[14px]">
+                      <span className="text-ink-dim line-through decoration-fail/60">{i.name}</span>
+                      <ArrowRight className="size-4 text-signal-ink" />
+                      <span className="font-medium text-ink">{i.swap!.name}</span>
+                      <span className={clsx("font-mono text-[11px]", TONE[i.swap!.status])}>{t(`rep.s.${i.swap!.status}`)}</span>
+                      {i.swap!.nutriscore && <span className="font-mono text-[11px] text-ink-faint">Nutri-Score {i.swap!.nutriscore.toUpperCase()}</span>}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-2 text-[13px] text-ink-dim">{t("rep.swapsHint")}</p>
+              )}
+              {items.some((i) => i.swap === null) && <p className="mt-2 text-[12px] text-ink-faint">{t("rep.noSwap")}</p>}
+            </div>
+          )}
         </section>
 
-        {/* products */}
+        {/* ── products ── */}
         <section className="py-7">
-          <h2 className="mb-4 font-mono text-[11px] tracking-[0.14em] text-ink-faint print:text-black/60">{t("rep.details")}</h2>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-mono text-[11px] tracking-[0.14em] text-ink-faint">{t("rep.details")}</h2>
+            <div className="flex rounded-full border border-line bg-canvas p-0.5 text-[12px] print:hidden" role="tablist">
+              {(["verdict", "category"] as const).map((g) => (
+                <button key={g} role="tab" aria-selected={group === g} onClick={() => setGroup(g)} className={clsx("relative rounded-full px-3 py-1 transition-colors", group === g ? "text-carbon" : "text-ink-dim hover:text-ink")}>
+                  {group === g && <motion.span layoutId="rep-group" className="absolute inset-0 -z-0 rounded-full bg-signal" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
+                  <span className="relative">{t(`rep.by.${g}`)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] border-collapse text-[13px]">
+            <table className="w-full min-w-[680px] border-collapse text-[13px]">
               <thead>
-                <tr className="border-b border-line text-left font-mono text-[10px] tracking-[0.1em] text-ink-faint print:border-black/30 print:text-black/60">
+                <tr className="border-b border-line text-left font-mono text-[10px] tracking-[0.1em] text-ink-faint">
                   <th className="py-2 pr-3 font-normal">{t("rep.colProduct")}</th>
                   <th className="py-2 pr-3 font-normal">{t("rep.colCategory")}</th>
-                  <th className="py-2 pr-3 text-right font-normal">{t("nut.sugarG").toUpperCase()}</th>
-                  <th className="py-2 pr-3 text-right font-normal">{t("nut.saltG").toUpperCase()}</th>
-                  <th className="py-2 pr-3 text-right font-normal">{t("nut.fatG").toUpperCase()}</th>
-                  <th className="py-2 pr-3 text-right font-normal">{t("nut.saturatedFatG").toUpperCase()}</th>
-                  <th className="py-2 pr-3 font-normal">{t("rep.colVerdict")}</th>
+                  <th className="px-1 py-2 text-center font-normal">{t("nut.sugarG").toUpperCase()}</th>
+                  <th className="px-1 py-2 text-center font-normal">{t("nut.saltG").toUpperCase()}</th>
+                  <th className="px-1 py-2 text-center font-normal">{t("nut.fatG").toUpperCase()}</th>
+                  <th className="px-1 py-2 text-center font-normal">{t("nut.saturatedFatG").toUpperCase()}</th>
+                  <th className="py-2 pl-3 pr-3 font-normal">{t("rep.colScore")}</th>
                   {!readOnly && <th className="w-8 print:hidden" />}
                 </tr>
               </thead>
-              <tbody>
-                {items.map((it) => <Row key={it.key} it={it} readOnly={readOnly} categories={categories} cat={it.categoryId != null ? cats.get(it.categoryId) : undefined} />)}
-              </tbody>
+              {groups.map((g) => (
+                <tbody key={g.key}>
+                  {group === "category" && (
+                    <tr className="break-inside-avoid">
+                      <td colSpan={8} className="pb-1 pt-5">
+                        <span className="inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.1em] text-ink">
+                          <span className="size-2.5 rounded-full" style={{ background: "color" in g && g.color ? g.color : "var(--line-strong)" }} />
+                          {g.label.toUpperCase()} · {g.items.length} · {basketScore(g.items)}/100
+                        </span>
+                      </td>
+                    </tr>
+                  )}
+                  {g.items.map((it) => <Row key={it.key} it={it} readOnly={readOnly} categories={categories} cat={it.categoryId != null ? cats.get(it.categoryId) : undefined} opts={opts} />)}
+                </tbody>
+              ))}
             </table>
           </div>
-          <p className="mt-3 text-[11px] text-ink-faint print:text-black/50">{t("rep.per100")}</p>
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-faint">
+            <span>{t("rep.per100")}</span>
+            <span className="flex items-center gap-2">
+              {(["LOW", "MEDIUM", "HIGH"] as const).map((b) => <span key={b} className={clsx("rounded px-1.5 py-0.5 font-mono", BAND_CELL[b])}>{t(`band.${b}`)}</span>)}
+              <span>UK FSA</span>
+            </span>
+          </div>
         </section>
 
-        {/* note */}
         {(!readOnly || doc.note) && (
-          <section className="break-inside-avoid border-t border-line pt-6 print:border-black/20">
-            <h2 className="mb-2 font-mono text-[11px] tracking-[0.14em] text-ink-faint print:text-black/60">{t("rep.note")}</h2>
+          <section className={clsx("break-inside-avoid border-t border-line pt-6", !doc.note && "print:hidden")}>
+            <h2 className="mb-2 font-mono text-[11px] tracking-[0.14em] text-ink-faint">{t("rep.note")}</h2>
             {readOnly ? (
-              <p className="whitespace-pre-wrap text-[14px] leading-relaxed text-ink print:text-black">{doc.note}</p>
+              <p className="whitespace-pre-wrap text-[14px] leading-relaxed text-ink">{doc.note}</p>
             ) : (
               <>
                 <textarea value={draft.note} onChange={(e) => report.patch({ note: e.target.value.slice(0, 4000) })} rows={3} placeholder={t("rep.notePh")} className="w-full resize-y rounded-xl border border-line bg-canvas p-3 text-[14px] text-ink placeholder:text-ink-faint focus:border-signal focus:outline-none print:hidden" />
@@ -194,8 +323,126 @@ export function ReportView() {
           </section>
         )}
 
-        <footer className="mt-8 border-t border-line pt-4 text-[11px] leading-relaxed text-ink-faint print:border-black/20 print:text-black/50">{t("rep.disclaimer")}</footer>
+        <footer className="mt-8 border-t border-line pt-4 text-[11px] leading-relaxed text-ink-faint">{t("rep.disclaimer")}</footer>
       </article>
+    </div>
+  );
+}
+
+function EmptyReport() {
+  const { t } = useT();
+  const steps = [
+    { icon: ScanBarcode, k: "rep.how1" },
+    { icon: FileText, k: "rep.how2" },
+    { icon: Printer, k: "rep.how3" },
+  ] as const;
+  return (
+    <div className="mx-auto flex min-h-[70vh] max-w-2xl flex-col items-center justify-center px-5 pb-32 pt-28 text-center">
+      <span className="flex size-16 items-center justify-center rounded-2xl border border-line bg-panel"><FileText className="size-7 text-signal-ink" /></span>
+      <h1 className="mt-6 font-display text-4xl font-bold tracking-[-0.035em] text-ink">{t("rep.emptyTitle")}</h1>
+      <p className="mt-3 max-w-md text-[15px] leading-relaxed text-ink-dim">{t("rep.emptyBody")}</p>
+      <ol className="mt-9 grid w-full gap-3 sm:grid-cols-3">
+        {steps.map(({ icon: Icon, k }, i) => (
+          <motion.li key={k} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 + i * 0.1, duration: 0.6 }} className="spot p-4 text-left">
+            <span className="font-mono text-[11px] text-signal-ink">0{i + 1}</span>
+            <Icon className="mt-2 size-5 text-ink" />
+            <p className="mt-2 text-[13px] leading-snug text-ink-dim">{t(k)}</p>
+          </motion.li>
+        ))}
+      </ol>
+      <Link href="/?scan=1" className="btn-signal mt-9"><ScanBarcode className="size-4" /> {t("dock.scan")}</Link>
+    </div>
+  );
+}
+
+function IconBtn({ onClick, label, children }: { onClick: () => void; label: string; children: React.ReactNode }) {
+  return (
+    <button onClick={onClick} title={label} aria-label={label} className="flex size-10 items-center justify-center rounded-full border border-line bg-[var(--glass)] text-ink-dim transition hover:border-line-strong hover:text-ink">
+      {children}
+    </button>
+  );
+}
+
+function PrintMenu({ opts, setOpts }: { opts: PrintOpts; setOpts: (o: PrintOpts) => void }) {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+  const keys = ["images", "reasons", "swaps", "compact"] as const;
+  return (
+    <div ref={ref} className="relative flex">
+      <button onClick={() => window.print()} className="btn-signal h-10 rounded-r-none pl-5 pr-4 text-[14px]"><Printer className="size-4" /> {t("rep.print")}</button>
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={t("rep.printOpts")} className="flex h-10 items-center rounded-r-full border-l border-carbon/15 bg-signal px-3 text-carbon">
+        <Settings2 className="size-4" />
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: -6, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.97 }}
+            transition={{ duration: 0.18 }}
+            className="absolute right-0 top-12 z-30 w-64 origin-top-right rounded-2xl border border-line bg-panel p-3 shadow-[0_20px_60px_-20px_rgb(0_0_0/0.4)]"
+          >
+            <div className="mb-2 px-1 font-mono text-[10px] tracking-[0.12em] text-ink-faint">{t("rep.printOpts").toUpperCase()}</div>
+            {keys.map((k) => (
+              <label key={k} className="flex cursor-pointer items-center justify-between gap-3 rounded-xl px-2 py-2 text-[14px] text-ink hover:bg-panel-2">
+                {t(`rep.opt.${k}`)}
+                <input type="checkbox" checked={opts[k]} onChange={(e) => setOpts({ ...opts, [k]: e.target.checked })} className="size-4 accent-[var(--color-signal-ink)]" />
+              </label>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+/** Animated ring: basket score 0–100. */
+function ScoreRing({ value, label }: { value: number; label: string }) {
+  const r = 46, c = 2 * Math.PI * r;
+  const color = value >= 80 ? "var(--pass)" : value >= 60 ? "var(--signal-ink)" : value >= 40 ? "var(--warn)" : "var(--fail)";
+  return (
+    <div className="relative mx-auto size-36 shrink-0 md:mx-0">
+      <svg viewBox="0 0 110 110" className="size-full -rotate-90">
+        <circle cx="55" cy="55" r={r} fill="none" stroke="rgb(128 128 128 / 0.22)" strokeWidth="8" />
+        <motion.circle
+          cx="55" cy="55" r={r} fill="none" stroke={color} strokeWidth="8" strokeLinecap="round"
+          strokeDasharray={c}
+          initial={{ strokeDashoffset: c }}
+          animate={{ strokeDashoffset: c * (1 - value / 100) }}
+          transition={{ duration: 1.4, ease: [0.16, 1, 0.3, 1] }}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="font-display text-4xl font-bold tracking-[-0.04em] text-ink num">{value}</span>
+        <span className="mt-0.5 font-mono text-[10px] tracking-[0.1em] text-ink-faint">{label.toUpperCase()}</span>
+      </div>
+    </div>
+  );
+}
+
+/** Share of products per verdict as one stacked bar. */
+function MixBar({ items }: { items: ReportItem[] }) {
+  const { t } = useT();
+  const n = { PASS: 0, WARN: 0, FAIL: 0 } as Record<Status, number>;
+  for (const i of items) n[i.status]++;
+  const color = { PASS: "bg-pass", WARN: "bg-warn", FAIL: "bg-fail" } as const;
+  return (
+    <div className="mt-4">
+      <div className="flex h-2.5 overflow-hidden rounded-full bg-line">
+        {(["PASS", "WARN", "FAIL"] as const).map((s) => n[s] > 0 && (
+          <motion.div key={s} className={color[s]} initial={{ width: 0 }} animate={{ width: `${(n[s] / items.length) * 100}%` }} transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }} />
+        ))}
+      </div>
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px]">
+        {(["PASS", "WARN", "FAIL"] as const).map((s) => <span key={s} className={TONE[s]}>{n[s]} · {t(`rep.s.${s}`)}</span>)}
+      </div>
     </div>
   );
 }
@@ -203,10 +450,10 @@ export function ReportView() {
 function Bucket({ status, title, lines, empty }: { status: Status; title: string; lines: string[]; empty: string }) {
   const Icon = ICON[status];
   return (
-    <div className="rounded-2xl border border-line bg-canvas p-4 print:border-black/20 print:bg-white">
+    <div className="rounded-2xl border border-line bg-canvas p-4">
       <div className={clsx("flex items-center gap-2 text-[13px] font-medium", TONE[status])}><Icon className="size-4" /> {title} <span className="ml-auto font-mono text-ink-faint">{lines.length}</span></div>
       {lines.length ? (
-        <ul className="mt-2 space-y-1.5 text-[13px] leading-snug text-ink print:text-black">
+        <ul className="mt-2 space-y-1.5 text-[13px] leading-snug text-ink">
           {lines.map((l) => <li key={l}>{l}</li>)}
         </ul>
       ) : <p className="mt-2 text-[13px] text-ink-faint">{empty}</p>}
@@ -214,22 +461,30 @@ function Bucket({ status, title, lines, empty }: { status: Status; title: string
   );
 }
 
-function Row({ it, readOnly, categories, cat }: { it: ReportItem; readOnly: boolean; categories: { id: number; name: string; color: string }[]; cat?: { name: string; color: string } }) {
+function Row({ it, readOnly, categories, cat, opts }: { it: ReportItem; readOnly: boolean; categories: Category[]; cat?: Category; opts: PrintOpts }) {
   const { t } = useT();
   const Icon = ICON[it.status];
   const reasons = [...new Set(it.hits.map((h) => ruleText(h, t)))];
+  const bands = Object.fromEntries(trafficLights(it.nutrition).map((x) => [x.key, x.band]));
+  const s = itemScore(it);
+  const cell = (key: "sugarG" | "saltG" | "fatG" | "saturatedFatG") => (
+    <td className="px-1 py-3 text-center">
+      <span className={clsx("inline-block min-w-12 rounded-md px-1.5 py-1 font-mono num", bands[key] ? BAND_CELL[bands[key] as Band] : "text-ink-faint")}>{NUM(it.nutrition[key])}</span>
+    </td>
+  );
   return (
-    <tr className="break-inside-avoid border-b border-line align-top print:border-black/15">
+    <tr className="report-row break-inside-avoid border-b border-line align-top">
       <td className="py-3 pr-3">
         <div className="flex items-start gap-3">
           {it.imageUrl && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={it.imageUrl} alt="" className="size-10 shrink-0 rounded-lg border border-line bg-white object-contain" />
+            <img src={it.imageUrl} alt="" className={clsx("report-img size-10 shrink-0 rounded-lg border border-line bg-white object-contain", !opts.images && "print:hidden")} />
           )}
           <div className="min-w-0">
-            <div className="font-medium text-ink print:text-black">{it.name}</div>
+            <div className="flex items-center gap-1.5 font-medium text-ink"><Icon className={clsx("size-4 shrink-0", TONE[it.status])} /> {it.name}</div>
             <div className="text-[11px] text-ink-faint">{[it.brand, it.barcode, it.nutriscore && `Nutri-Score ${it.nutriscore.toUpperCase()}`, it.nova && `NOVA ${it.nova}`].filter(Boolean).join(" · ")}</div>
-            {reasons.length > 0 && <div className="mt-1 text-[12px] leading-snug text-ink-dim print:text-black/70">{reasons.join(" · ")}</div>}
+            {reasons.length > 0 && <div className={clsx("report-reasons mt-1 text-[12px] leading-snug text-ink-dim", !opts.reasons && "print:hidden")}>{reasons.join(" · ")}</div>}
+            {it.swap && <div className={clsx("mt-1 flex items-center gap-1 text-[12px] text-signal-ink", !opts.swaps && "print:hidden")}><Repeat2 className="size-3.5" /> {t("rep.swapTo")} {it.swap.name}</div>}
           </div>
         </div>
       </td>
@@ -251,12 +506,17 @@ function Row({ it, readOnly, categories, cat }: { it: ReportItem; readOnly: bool
           </>
         )}
       </td>
-      <td className="py-3 pr-3 text-right font-mono num">{NUM(it.nutrition.sugarG)}</td>
-      <td className="py-3 pr-3 text-right font-mono num">{NUM(it.nutrition.saltG)}</td>
-      <td className="py-3 pr-3 text-right font-mono num">{NUM(it.nutrition.fatG)}</td>
-      <td className="py-3 pr-3 text-right font-mono num">{NUM(it.nutrition.saturatedFatG)}</td>
-      <td className={clsx("py-3 pr-3 font-mono text-[12px] font-medium", TONE[it.status])}>
-        <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><Icon className="size-4" /> {t(`rep.s.${it.status}`)}</span>
+      {cell("sugarG")}
+      {cell("saltG")}
+      {cell("fatG")}
+      {cell("saturatedFatG")}
+      <td className="py-3 pl-3 pr-3">
+        <div className="flex items-center gap-2">
+          <span className={clsx("w-7 text-right font-mono text-[13px] font-medium num", TONE[it.status])}>{s}</span>
+          <span className="h-1.5 w-14 overflow-hidden rounded-full bg-line">
+            <span className={clsx("block h-full rounded-full", it.status === "PASS" ? "bg-pass" : it.status === "WARN" ? "bg-warn" : "bg-fail")} style={{ width: `${s}%` }} />
+          </span>
+        </div>
       </td>
       {!readOnly && (
         <td className="py-3 print:hidden">

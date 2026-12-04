@@ -26,11 +26,11 @@ const NUTRIENTS: { key: keyof NutritionFacts; label: Key; unit: string; sub?: bo
 const TIER = { HIGH: "text-fail border-fail/40", MODERATE: "text-warn border-warn/40", LOW: "text-ink-dim border-line" } as const;
 
 export function VerdictPanel({ scan, rules, inCompare = false, onCompare }: { scan: ScanView; rules?: RuleProfile; inCompare?: boolean; onCompare?: () => void }) {
-  const { t, lang } = useT();
+  const { t } = useT();
   if (!scan.status) return null;
   const s = STATUS_STYLE[scan.status];
   const local = scan.source === "OFF" || scan.source === "MANUAL";
-  const explanation = local || (scan.source === "DEMO" && lang !== "en") ? summarize(scan, t) : scan.explanation;
+  const explanation = local ? summarize(scan, t) : scan.explanation;
   const hits = scan.triggeredRules.filter((r) => r.severity !== "PASS");
   const notes = scan.triggeredRules.filter((r) => r.severity === "PASS");
 
@@ -47,7 +47,6 @@ export function VerdictPanel({ scan, rules, inCompare = false, onCompare }: { sc
         <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] tracking-[0.12em] text-ink-faint">
           <span>{t("v.kicker")}</span>
           {scan.hitlVerified && <span className="border border-pass/40 px-1.5 py-0.5 text-pass">{t("v.hitl")}</span>}
-          {scan.source === "DEMO" && <span className="border border-warn/40 px-1.5 py-0.5 text-warn">{t("v.demo")}</span>}
           {scan.source === "L1" && <span className="border border-signal/40 px-1.5 py-0.5 text-signal-ink">{t("v.l1")}</span>}
           {scan.source === "OFF" && <span className="border border-pass/40 px-1.5 py-0.5 text-pass">{t("v.off")}</span>}
           {scan.source === "MANUAL" && <span className="border border-signal/40 px-1.5 py-0.5 text-signal-ink">{t("v.manual")}</span>}
@@ -194,7 +193,7 @@ function RuleRow({ rule }: { rule: TriggeredRule }) {
 function Feedback({ scan }: { scan: ScanView }) {
   const { t } = useT();
   const [sent, setSent] = useState<1 | -1 | null>(null);
-  const disabled = scan.source === "DEMO" || sent !== null;
+  const disabled = sent !== null;
   const send = (v: 1 | -1) => {
     setSent(v);
     sendFeedback(scan.scanId, v).catch(() => {});
