@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { motion, useScroll, useTransform } from "motion/react";
 import { ArrowDown, ScanBarcode } from "lucide-react";
 import { LogoMark } from "@/components/brand/LogoMark";
@@ -25,6 +25,28 @@ export function Hero() {
   const fieldY = useTransform(scrollYProgress, [0, 1], [0, -80]);
   const lensScale = useTransform(scrollYProgress, [0, 1], [1, 1.35]);
 
+  // Phones: the lens sits exactly halfway between the header and the first line of text,
+  // whatever the screen height or language. Streams converge on the same point.
+  const eyebrow = useRef<HTMLSpanElement>(null);
+  const [lensY, setLensY] = useState<number | null>(null);
+  useEffect(() => {
+    const place = () => {
+      const sec = ref.current;
+      const eb = eyebrow.current;
+      if (!sec || !eb || window.matchMedia("(min-width: 768px)").matches) { setLensY(null); return; }
+      const top = sec.getBoundingClientRect().top;
+      const headerBottom = (document.querySelector("header")?.getBoundingClientRect().bottom ?? 64) - top;
+      const textTop = eb.getBoundingClientRect().top - top;
+      const y = (Math.max(0, headerBottom) + textTop) / 2 / sec.offsetHeight;
+      setLensY((old) => (old !== null && Math.abs(old - y) < 0.004 ? old : y));
+    };
+    place();
+    const id = window.setTimeout(place, 400); // after fonts settle
+    window.addEventListener("resize", place);
+    return () => { clearTimeout(id); window.removeEventListener("resize", place); };
+  }, [lang]);
+  const focus = useMemo(() => (lensY === null ? undefined : { x: 0.72, y: 0.46, mx: 0.5, my: lensY }), [lensY]);
+
   const stats = [
     { value: 4, suffix: "M+", label: t("hero.stat1") },
     { value: 11, label: t("hero.stat2") },
@@ -39,14 +61,14 @@ export function Hero() {
       <div aria-hidden className="orb orb-soft -left-40 top-[40%] h-[600px] w-[600px]" />
 
       <motion.div aria-hidden style={{ y: fieldY }} className="absolute inset-0">
-        <LabelStreams className="h-full w-full opacity-60 md:opacity-100" />
+        <LabelStreams className="h-full w-full opacity-60 md:opacity-100" focus={focus} />
       </motion.div>
 
       {/* the lens: every stream converges here. On phones it sits above the headline, never on it. */}
       <motion.div
         aria-hidden
-        style={{ scale: lensScale }}
-        className="pointer-events-none absolute left-1/2 top-[19%] -translate-x-1/2 -translate-y-1/2 md:left-[72%] md:top-[46%]"
+        style={{ scale: lensScale, "--lens-y": lensY === null ? "19%" : `${(lensY * 100).toFixed(2)}%` } as unknown as CSSProperties}
+        className="pointer-events-none absolute left-1/2 top-[var(--lens-y)] -translate-x-1/2 -translate-y-1/2 md:left-[72%] md:top-[46%]"
       >
         <div className="absolute inset-0 -m-8 rounded-full bg-[radial-gradient(circle,rgb(160_241_16/0.16),transparent_70%)] blur-xl md:-m-10 md:bg-[radial-gradient(circle,rgb(160_241_16/0.2),transparent_70%)]" />
         {/* phones: smaller and softer so it never competes with the headline */}
@@ -62,7 +84,7 @@ export function Hero() {
         className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 items-end px-5 pb-12 pt-[32svh] md:items-center md:px-8 md:pb-16 md:pt-28"
       >
         <div key={lang} className="intro max-w-3xl">
-          <span className="eyebrow">{t("hero.eyebrow")}</span>
+          <span ref={eyebrow} className="eyebrow">{t("hero.eyebrow")}</span>
 
           <h1 className="mt-6 font-display text-[clamp(2.5rem,6.2vw,5.5rem)] font-bold leading-[0.95] tracking-[-0.045em] md:mt-8">
             <MaskedReveal
