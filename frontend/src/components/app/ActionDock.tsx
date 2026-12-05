@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { Bot, CalendarDays, FileText, ListChecks, LogIn, Plus, Printer, ReceiptText, ScanBarcode } from "lucide-react";
+import { CalendarDays, FileText, ListChecks, LogIn, Plus, Printer, ReceiptText, ScanBarcode } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { supabaseConfigured } from "@/lib/supabase";
 import { useT } from "@/lib/i18n";
@@ -64,7 +64,6 @@ export function ActionDock() {
 
   const actions = [
     { key: "scan", icon: ScanBarcode, label: t("dock.scan"), run: scan, primary: true },
-    ...(supabaseConfigured ? [{ key: "assistant", icon: Bot, label: t("dock.assistant"), run: sheet("assistant") }] : []),
     { key: "list", icon: ListChecks, label: t("dock.list"), run: sheet("list") },
     { key: "receipt", icon: ReceiptText, label: t("dock.receipt"), run: sheet("receipt") },
     { key: "week", icon: CalendarDays, label: t("dock.week"), run: () => router.push("/week") },

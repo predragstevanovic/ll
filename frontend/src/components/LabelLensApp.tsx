@@ -9,7 +9,6 @@ import { ErrorBoundary } from "./ErrorBoundary";
 import { ReceiptSheet } from "./receipt/ReceiptSheet";
 import { FamilyMatrix } from "./verdict/FamilyMatrix";
 import { ShoppingList } from "./shopping/ShoppingList";
-import { AssistantSheet } from "./assistant/AssistantSheet";
 import { RecallBanner } from "./alerts/AlertsBell";
 import { allSpaces, MAIN, useCollections } from "@/lib/collections";
 import { shopping } from "@/lib/shopping";
@@ -39,7 +38,6 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
   const [receipt, setReceipt] = useState<{ open: boolean; url: string | null }>({ open: false, url: null });
   const [manualBarcode, setManualBarcode] = useState<string | undefined>();
   const [listOpen, setListOpen] = useState(false);
-  const [askOpen, setAskOpen] = useState(false);
   const { spaces, active } = useCollections();
   const space = allSpaces(spaces, t).find((s) => s.id === (active ?? MAIN)) ?? { id: MAIN, name: t("rs.mainSpace"), color: "", shared: false };
   /** A scanned product that was on the shopping list but fails the rules. */
@@ -72,12 +70,10 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
     window.addEventListener("ll:receipt", onReceipt);
     const onList = () => setListOpen(true);
     window.addEventListener("ll:list", onList);
-    const onAsk = () => setAskOpen(true);
-    window.addEventListener("ll:assistant", onAsk);
     const params = new URLSearchParams(location.search);
     const code = params.get("barcode");
-    // Opened from another page or after signing in: /?assistant=1, /?list=1, /?receipt=1
-    for (const [k, ev] of [["assistant", "ll:assistant"], ["list", "ll:list"], ["receipt", "ll:receipt"]] as const) {
+    // Opened from another page or after signing in: /?list=1, /?receipt=1
+    for (const [k, ev] of [["list", "ll:list"], ["receipt", "ll:receipt"]] as const) {
       if (params.get(k) !== "1") continue;
       history.replaceState(null, "", "/");
       window.setTimeout(() => window.dispatchEvent(new CustomEvent(ev, { detail: null })), 300);
@@ -92,7 +88,6 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
       window.removeEventListener("ll:scan", open);
       window.removeEventListener("ll:receipt", onReceipt);
       window.removeEventListener("ll:list", onList);
-      window.removeEventListener("ll:assistant", onAsk);
       window.clearTimeout(timer);
     };
   }, [scanBarcode]);
@@ -252,7 +247,6 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
         onClose={() => setListOpen(false)}
         onScan={() => setScannerOpen(true)}
       />
-      <AssistantSheet open={askOpen} rules={ll.rules} onClose={() => setAskOpen(false)} />
       <ReceiptSheet
         open={receipt.open}
         url={receipt.url}

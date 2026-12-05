@@ -68,6 +68,7 @@ class AssistControllerTest {
         var c = new AssistController(llm, PROPS, new InMemoryCacheStore(), new ProductCatalog(null), JsonMapper.builder().build());
         var ctx = new AssistController.Context(List.of(item("ean:1", "Nutella", "FAIL", 56.3), item("ean:2", "Jogurt", "PASS", 4.0),
                 item("ean:3", "Keks", "FAIL", 30.0)), List.of("Main"), "Main", Map.of("maxSugarPer100g", 10), List.of(), List.of());
+        c.assistantEnabled = true;
         var res = c.chat(new AssistController.ChatRequest(List.of(new LlmGateway.ChatTurn("user", "Šta ima najviše šećera?")), ctx, "sr"), user());
 
         assertThat(llm.results.get(0)).contains("\"total\":2").contains("Nutella").doesNotContain("Jogurt");
@@ -83,8 +84,19 @@ class AssistControllerTest {
     void assistantNeedsSignIn() {
         var c = new AssistController(new ScriptedLlm(), PROPS, new InMemoryCacheStore(), new ProductCatalog(null), JsonMapper.builder().build());
         var req = new AssistController.ChatRequest(List.of(new LlmGateway.ChatTurn("user", "hi")), null, "en");
+        c.assistantEnabled = true;
         assertThatThrownBy(() -> c.chat(req, new UsernamePasswordAuthenticationToken("x", "y")))
                 .isInstanceOf(GuardrailException.class);
+    }
+
+    @Test
+    void assistantIsOffByDefaultAndNeverCallsTheModel() {
+        var llm = new ScriptedLlm();
+        var c = new AssistController(llm, PROPS, new InMemoryCacheStore(), new ProductCatalog(null), JsonMapper.builder().build());
+        var req = new AssistController.ChatRequest(List.of(new LlmGateway.ChatTurn("user", "hi")), null, "sr");
+        assertThatThrownBy(() -> c.chat(req, user()))
+                .isInstanceOf(GuardrailException.class).hasMessageContaining("turned off");
+        assertThat(llm.results).isEmpty();
     }
 
     @Test

@@ -174,7 +174,7 @@ function ClientPanel({ client, onEnded }: { client: ClientRow; onEnded: () => vo
           {noteFor && <p className="mt-2 rounded-lg bg-panel-2 px-2.5 py-1.5 text-[12px] text-ink-dim">{t("co.about")}: {noteFor.name} <button onClick={() => setNoteFor(null)} className="ml-1 text-ink-faint">×</button></p>}
           <div className="mt-2 flex items-end gap-1.5">
             <textarea value={text} onChange={(e) => setText(e.target.value.slice(0, 2000))} rows={2} placeholder={t("co.notePh")} className="min-w-0 flex-1 rounded-xl border border-line bg-canvas px-3 py-2 text-[14px] text-ink placeholder:text-ink-faint focus:border-signal focus:outline-none" />
-            <button onClick={send} disabled={!text.trim()} aria-label={t("as.send")} className="flex size-10 items-center justify-center rounded-xl bg-signal text-carbon disabled:opacity-30"><Send className="size-4" /></button>
+            <button onClick={send} disabled={!text.trim()} aria-label={t("co.send")} className="flex size-10 items-center justify-center rounded-xl bg-signal text-carbon disabled:opacity-30"><Send className="size-4" /></button>
           </div>
           <ul className="mt-3 space-y-2">
             {notes.map((n) => <li key={n.id} className="rounded-xl border border-line px-3 py-2 text-[13px]"><div className="text-[11px] text-ink-faint">{day(n.created_at)}{n.product && ` · ${n.product}`}</div><div className="whitespace-pre-wrap text-ink">{n.body}</div></li>)}

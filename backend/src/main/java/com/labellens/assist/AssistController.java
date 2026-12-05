@@ -157,6 +157,13 @@ public class AssistController {
     private final ProductCatalog catalog;
     private final JsonMapper json;
 
+    /**
+     * The shopping assistant (Opus agent) is off unless LABELLENS_ASSISTANT_ENABLED=true:
+     * it was the most token-hungry feature. While off, the endpoint answers 410 before any model call.
+     */
+    @org.springframework.beans.factory.annotation.Value("${labellens.assistant.enabled:false}")
+    boolean assistantEnabled;
+
     public AssistController(LlmGateway llm, LabelLensProperties props, CacheStore cache, ProductCatalog catalog, JsonMapper json) {
         this.llm = llm;
         this.ai = props.ai();
@@ -180,6 +187,7 @@ public class AssistController {
 
     @PostMapping("/assistant/chat")
     public ChatResponse chat(@Valid @RequestBody ChatRequest req, Authentication auth) {
+        if (!assistantEnabled) throw new GuardrailException(HttpStatus.GONE, "ASSISTANT_DISABLED", "The assistant is turned off");
         var caller = Callers.from(auth);
         if (!caller.authenticated()) throw new GuardrailException(HttpStatus.UNAUTHORIZED, "SIGN_IN_REQUIRED", "Sign in to use the assistant");
         long used = cache.increment("assist:" + caller.userId() + ":" + LocalDate.now());
