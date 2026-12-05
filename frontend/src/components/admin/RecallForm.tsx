@@ -8,7 +8,7 @@ import { useT } from "@/lib/i18n";
 const INPUT = "h-10 w-full rounded-xl border border-line bg-canvas px-3 text-[14px] text-ink placeholder:text-ink-faint focus:border-signal focus:outline-none";
 const EMPTY = { title: "", product_name: "", brand: "", barcodes: "", reason: "", url: "" };
 
-/** Analysts enter a recall (from a national notice or a RASFF entry); people who have the product get an alert. */
+/** Analysts enter a recall (from a national notice); people who have the product get an alert. */
 export function RecallForm() {
   const { t } = useT();
   const [f, setF] = useState(EMPTY);

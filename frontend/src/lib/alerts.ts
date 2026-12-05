@@ -6,7 +6,7 @@ import { currentLang } from "./i18n";
 import { supabase, supabaseConfigured } from "./supabase";
 
 export interface Alert { id: string; kind: "recall" | "reformulation"; title: string; body: string | null; barcode: string | null; read_at: string | null; created_at: string; recall_id: string | null }
-export interface Recall { id: string; source: "manual" | "rasff"; title: string; product_name: string | null; brand: string | null; barcodes: string[]; reason: string | null; risk: string | null; country: string | null; url: string | null; published_at: string }
+export interface Recall { id: string; source: "manual"; title: string; product_name: string | null; brand: string | null; barcodes: string[]; reason: string | null; risk: string | null; country: string | null; url: string | null; published_at: string }
 
 /** The signed-in user's alerts, live (Realtime on public.alerts, RLS: own rows only). */
 export function useAlerts() {

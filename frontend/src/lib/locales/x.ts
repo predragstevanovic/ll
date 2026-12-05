@@ -117,10 +117,10 @@ export const xEn = {
   "wk.email": "Weekly summary by e-mail", "wk.emailHint": " Every Monday morning: last week's numbers and the note. You can turn it off any time.",
   "nav.week": "Weekly overview", "dock.week": "Weekly overview",
   // alerts and recalls
-  "al.title": "Alerts", "al.mine": "For you", "al.eu": "EU food alerts",
+  "al.title": "Alerts", "al.mine": "For you", "al.eu": "Recalls",
   "al.empty": "No alerts. When a product you have is recalled or its label changes, you'll see it here.",
   "al.recall": "Recall", "al.reform": "Label changed", "al.open": "Open product", "al.source": "Source",
-  "al.euHint": "Alert notifications for food from the EU Rapid Alert System (RASFF). Not every one concerns products sold here.",
+  "al.euHint": "Recalls published by LabelLens analysts from food safety notices.",
   "al.pushEnable": "Turn on notifications on this device", "al.pushOn": "Notifications are on for this device.",
   "al.banner": "This product is recalled",
   // nutritionist portal
@@ -140,7 +140,7 @@ export const xEn = {
   "mc.end": "Stop sharing with {x}", "mc.endQ": "Stop sharing your products with {x}?",
   "nav.coach": "Clients", "role.coach": "Nutritionist", "role.coach.can": "Sees clients who gave consent, comments, assigns rules",
 
-  "rf.title": "Add a recall", "rf.body": "From a notice by the food safety authority, a store or a RASFF entry. Everyone who has the product in a program gets an alert right away.",
+  "rf.title": "Add a recall", "rf.body": "From a notice by the food safety authority or a store. Everyone who has the product in a program gets an alert right away.",
   "rf.titlePh": "Title (e.g. Recall of chocolate X because of salmonella)", "rf.brand": "Brand", "rf.product": "Product name",
   "rf.barcodes": "Barcodes (separated by commas)", "rf.reason": "Reason and what to do", "rf.url": "Link to the notice",
   "rf.save": "Publish recall", "rf.saved": "Published; alerts were sent.", "rf.hint": "Barcodes give exact matches. Without them, brand and product name must both match.",
@@ -259,10 +259,10 @@ export const xSr: Record<XKey, string> = {
   "wk.noteMake": "Napiši osvrt", "wk.noteAgain": "Napiši ponovo", "wk.noteErr": "Osvrt trenutno nije dostupan.",
   "wk.email": "Nedeljni pregled e-poštom", "wk.emailHint": " Svakog ponedeljka ujutru: brojevi prošle nedelje i osvrt. Možeš da isključiš kad god hoćeš.",
   "nav.week": "Nedeljni pregled", "dock.week": "Nedeljni pregled",
-  "al.title": "Obaveštenja", "al.mine": "Za tebe", "al.eu": "EU upozorenja za hranu",
+  "al.title": "Obaveštenja", "al.mine": "Za tebe", "al.eu": "Povlačenja",
   "al.empty": "Nema obaveštenja. Kad se proizvod koji imaš povuče iz prodaje ili mu se promeni deklaracija, videćeš to ovde.",
   "al.recall": "Povlačenje", "al.reform": "Promenjena deklaracija", "al.open": "Otvori proizvod", "al.source": "Izvor",
-  "al.euHint": "Upozorenja za hranu iz EU sistema brzog uzbunjivanja (RASFF). Ne odnose se sva na proizvode koji se prodaju kod nas.",
+  "al.euHint": "Povlačenja proizvoda koja objavljuju LabelLens analitičari na osnovu obaveštenja o bezbednosti hrane.",
   "al.pushEnable": "Uključi obaveštenja na ovom uređaju", "al.pushOn": "Obaveštenja su uključena na ovom uređaju.",
   "al.banner": "Ovaj proizvod se povlači iz prodaje",
   "co.kicker": "Nutricionista", "co.title": "Klijenti", "co.body": "Osobe koje su prihvatile tvoj poziv dele sa tobom skenirane proizvode i pravila. Komentariši proizvode, dodeli pravila i dobij AI brief pre konsultacije.",
@@ -281,7 +281,7 @@ export const xSr: Record<XKey, string> = {
   "mc.end": "Prestani da deliš sa {x}", "mc.endQ": "Prestati da deliš proizvode sa {x}?",
   "nav.coach": "Klijenti", "role.coach": "Nutricionista", "role.coach.can": "Vidi klijente koji su dali saglasnost, komentariše, dodeljuje pravila",
 
-  "rf.title": "Dodaj povlačenje", "rf.body": "Iz obaveštenja nadležnog organa, prodavnice ili RASFF unosa. Svi koji imaju proizvod u programu odmah dobijaju obaveštenje.",
+  "rf.title": "Dodaj povlačenje", "rf.body": "Iz obaveštenja nadležnog organa ili prodavnice. Svi koji imaju proizvod u programu odmah dobijaju obaveštenje.",
   "rf.titlePh": "Naslov (npr. Povlačenje čokolade X zbog salmonele)", "rf.brand": "Brend", "rf.product": "Naziv proizvoda",
   "rf.barcodes": "Barkodovi (odvojeni zarezom)", "rf.reason": "Razlog i šta da se radi", "rf.url": "Link do obaveštenja",
   "rf.save": "Objavi povlačenje", "rf.saved": "Objavljeno; obaveštenja su poslata.", "rf.hint": "Barkodovi daju tačno poklapanje. Bez njih se moraju poklopiti i brend i naziv proizvoda.",

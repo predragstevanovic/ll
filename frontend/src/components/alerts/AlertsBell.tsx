@@ -8,7 +8,7 @@ import { enablePush, markRead, recallFor, pushEnabled, pushSupported, recentReca
 import { localeOf, useT } from "@/lib/i18n";
 import { supabaseConfigured } from "@/lib/supabase";
 
-/** Header bell: recalls of products you have, label changes, and the EU food alert feed. */
+/** Header bell: recalls of products you have, label changes, and all published recalls. */
 export function AlertsBell() {
   const { t, lang } = useT();
   const { session } = useAuth();
@@ -84,7 +84,7 @@ export function AlertsBell() {
                   <li key={r.id} className="px-4 py-3">
                     <div className="text-[11px] text-ink-faint">{when(r.published_at)}{r.risk && ` · ${r.risk}`}{r.country && ` · ${r.country}`}</div>
                     <div className="text-[13px] text-ink">{r.title}</div>
-                    {r.url && <a href={r.url} target="_blank" rel="noreferrer" className="mt-0.5 inline-flex items-center gap-1 text-[12px] text-ink-dim underline underline-offset-2">{r.source === "rasff" ? "RASFF" : t("al.source")} <ExternalLink className="size-3" /></a>}
+                    {r.url && <a href={r.url} target="_blank" rel="noreferrer" className="mt-0.5 inline-flex items-center gap-1 text-[12px] text-ink-dim underline underline-offset-2">{t("al.source")} <ExternalLink className="size-3" /></a>}
                   </li>
                 ))}
               </ul>
