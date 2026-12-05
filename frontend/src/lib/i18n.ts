@@ -1158,6 +1158,11 @@ const subscribe = (cb: () => void) => {
   return () => listeners.delete(cb);
 };
 
+/** The UI language, also outside React (sent to the backend so the AI answers in it). */
+export function currentLang(): Lang {
+  return current();
+}
+
 function current(): Lang {
   const v = localStorage.getItem(KEY);
   if (v && v in DICT) return v as Lang;

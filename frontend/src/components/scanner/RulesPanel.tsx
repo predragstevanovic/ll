@@ -171,7 +171,7 @@ export function RulesPanel({ rules, onChange }: { rules: RuleProfile; onChange: 
                   aria-pressed={on}
                   onClick={() => onChange({ ...rules, dietaryTags: on ? rules.dietaryTags.filter((t) => t !== tag) : [...rules.dietaryTags, tag] })}
                   className={clsx(
-                    "h-8 rounded-full border px-3.5 font-mono text-[11px] tracking-[0.08em] transition duration-300",
+                    "h-7 rounded-full border px-3 text-[12px] transition duration-300",
                     on ? "border-signal bg-signal text-carbon" : "border-line text-ink-dim hover:border-line-strong hover:text-ink",
                   )}
                 >

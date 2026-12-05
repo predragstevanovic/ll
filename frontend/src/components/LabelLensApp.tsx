@@ -87,7 +87,7 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
         <SectionHeader index="01" label={t("s1.label")} title={t("s1.title")}>{t("s1.body")}</SectionHeader>
         <div data-reveal className="grid gap-5 lg:grid-cols-[1.45fr_1fr]">
           <ErrorBoundary label="Scanner">
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
               <CaptureZone
                 phase={ll.phase}
                 upload={ll.upload}

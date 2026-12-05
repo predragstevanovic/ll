@@ -54,7 +54,7 @@ export function CaptureZone({ phase, upload, apiConfigured, onFile, onBarcode, o
           </div>
         )}
 
-        <div className="relative z-10 flex w-full max-w-md flex-col items-center gap-5 px-6 py-10 text-center">
+        <div className="relative z-10 flex w-full max-w-md flex-col items-center gap-5 px-6 pb-14 pt-10 text-center">
           {busy ? (
             <>
               <Loader2 className="size-7 animate-spin text-signal-ink" />

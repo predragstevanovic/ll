@@ -54,10 +54,11 @@ public class ScanController {
     public ResponseEntity<ScanResponse> analyze(@RequestPart("image") MultipartFile image,
                                                 @RequestPart(value = "question", required = false) String question,
                                                 @RequestPart(value = "rules", required = false) String rulesJson,
+                                                @RequestPart(value = "lang", required = false) String lang,
                                                 Authentication auth) throws IOException {
         var caller = Callers.from(auth);
         RuleProfile rules = resolveRules(caller, rulesJson);
-        ScanResponse r = harness.analyze(image.getBytes(), question, rules, caller);
+        ScanResponse r = harness.analyze(image.getBytes(), question, rules, caller, lang);
         return respond(r);
     }
 
@@ -69,7 +70,7 @@ public class ScanController {
 
     public record AskRequest(@Size(max = 120) String productName, NutritionFacts nutrition,
                              @Size(max = 80) List<String> ingredients, @Size(max = 500) String question,
-                             RuleProfile rules) {}
+                             RuleProfile rules, @Size(max = 8) String lang) {}
 
     /** A question about a label the user typed or checked; the answer comes back as the explanation. */
     @PostMapping("/ask")
@@ -77,7 +78,7 @@ public class ScanController {
         var caller = Callers.from(auth);
         RuleProfile rules = resolveRules(caller, body.rules() == null ? null : json.writeValueAsString(body.rules()));
         return harness.ask(body.productName(), body.nutrition() == null ? NutritionFacts.empty() : body.nutrition(),
-                body.ingredients(), body.question(), rules, caller);
+                body.ingredients(), body.question(), rules, caller, body.lang());
     }
 
     @PostMapping("/{scanId}/confirm")

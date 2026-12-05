@@ -1,3 +1,4 @@
+import { currentLang } from "./i18n";
 import { ApiError, type NutritionFacts, type RuleProfile, type ScanResponse, type TelemetrySummary } from "./types";
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/$/, "");
@@ -25,6 +26,7 @@ export function analyzeLabel(image: Blob, rules: RuleProfile, question: string, 
   void _a; void _u; void _f; void _v; void _n;
   form.append("rules", new Blob([JSON.stringify(serverRules)], { type: "application/json" }));
   if (question.trim()) form.append("question", question.trim());
+  form.append("lang", currentLang());
   return call<ScanResponse>("/api/v1/scans/analyze", {
     method: "POST",
     body: form,
@@ -96,6 +98,6 @@ export function askLabel(body: { productName: string; nutrition: NutritionFacts;
   return call<ScanResponse>("/api/v1/scans/ask", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...body, rules: serverRules }),
+    body: JSON.stringify({ ...body, rules: serverRules, lang: currentLang() }),
   });
 }

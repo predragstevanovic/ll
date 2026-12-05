@@ -51,7 +51,19 @@ public class AgentRuntimeHarness {
 
     record PendingScan(String scanId, UUID userId, LabelExtraction label, RuleProfile rules, String question,
                        String imageHash, String cacheStatus, long cacheMs, long llmMs,
-                       long promptTokens, long completionTokens, BigDecimal costUsd, String extractModel) {}
+                       long promptTokens, long completionTokens, BigDecimal costUsd, String extractModel, String lang) {}
+
+    /** UI languages the explanation can be written in; anything else falls back to English. */
+    static final java.util.Map<String, String> LANGUAGES = java.util.Map.of(
+            "en", "English",
+            "sr", "Serbian, ekavian, Latin script (for example: dete, mleko, so, belančevine; never ijekavian or Croatian words)",
+            "de", "German", "es", "Spanish", "fr", "French", "it", "Italian");
+
+    static String lang(String raw) {
+        String l = raw == null ? "en" : raw.strip().toLowerCase(Locale.ROOT);
+        if (l.length() > 2) l = l.substring(0, 2);
+        return LANGUAGES.containsKey(l) ? l : "en";
+    }
 
     static final Duration EXTRACT_TTL = Duration.ofDays(7);
     static final Duration VERDICT_TTL = Duration.ofHours(24);
@@ -64,6 +76,7 @@ public class AgentRuntimeHarness {
             Use only the label data and additive context provided; if something is not in the context, say it is unknown.
             Write 3 to 5 short sentences. No medical diagnoses, no markdown headings.
             If the shopper asked a question, answer it directly in the first sentence.
+            Write in the language named in <reply_language>.
             """;
 
     private static final Pattern CONTRADICTION = Pattern.compile(
@@ -102,6 +115,11 @@ public class AgentRuntimeHarness {
     }
 
     public ScanResponse analyze(byte[] image, String rawQuestion, RuleProfile profile, Caller caller) {
+        return analyze(image, rawQuestion, profile, caller, "en");
+    }
+
+    public ScanResponse analyze(byte[] image, String rawQuestion, RuleProfile profile, Caller caller, String rawLang) {
+        String lang = lang(rawLang);
         long t0 = System.nanoTime();
         List<Step> steps = new ArrayList<>();
         counters.hit("scans");
@@ -140,14 +158,14 @@ public class AgentRuntimeHarness {
         if (label.confidence().min() < props.harness().hitlConfidenceThreshold()) {
             counters.hit("hitl:pending");
             PendingScan pending = new PendingScan(scanId, caller.userId(), label, profile, question, imageHash,
-                    cacheStatus, cacheMs, llmMs[0], pt, ct, cost, ext.value().usage().modelId());
+                    cacheStatus, cacheMs, llmMs[0], pt, ct, cost, ext.value().usage().modelId(), lang);
             store.set(pendingKey(scanId), json.writeValueAsString(pending), PENDING_TTL);
             steps.add(new Step("HITL_GATE", "PENDING min confidence " + fmt(label.confidence().min()), 0));
             return pendingResponse(pending, steps, ms(t0));
         }
 
         return complete(scanId, caller, label, profile, question, imageHash, false, cacheStatus,
-                cacheMs, llmMs[0], pt, ct, cost, ext.value().usage().modelId(), steps, t0);
+                cacheMs, llmMs[0], pt, ct, cost, ext.value().usage().modelId(), steps, t0, lang);
     }
 
     /** What the vision model read from a label photo, without a verdict: fills the "snap the label" form. */
@@ -182,6 +200,11 @@ public class AgentRuntimeHarness {
      */
     public ScanResponse ask(String productName, NutritionFacts nutrition, List<String> ingredients, String rawQuestion,
                             RuleProfile profile, Caller caller) {
+        return ask(productName, nutrition, ingredients, rawQuestion, profile, caller, "en");
+    }
+
+    public ScanResponse ask(String productName, NutritionFacts nutrition, List<String> ingredients, String rawQuestion,
+                            RuleProfile profile, Caller caller, String rawLang) {
         long t0 = System.nanoTime();
         counters.hit("ask");
         String question = guardrail.sanitizeQuestion(rawQuestion);
@@ -197,7 +220,7 @@ public class AgentRuntimeHarness {
         List<Step> steps = new ArrayList<>();
         steps.add(new Step("GUARDRAIL", "OK question", ms(t0)));
         return complete(UUID.randomUUID().toString(), caller, label, profile, question, null, true, "MISS",
-                0, 0, 0, 0, BigDecimal.ZERO, "none", steps, t0);
+                0, 0, 0, 0, BigDecimal.ZERO, "none", steps, t0, lang(rawLang));
     }
 
     public ScanResponse confirm(String scanId, NutritionFacts corrected, Caller caller) {
@@ -215,7 +238,7 @@ public class AgentRuntimeHarness {
         steps.add(new Step("HITL_GATE", "CONFIRMED by user", 0));
         ScanResponse r = complete(p.scanId(), caller, label, p.rules(), p.question(), p.imageHash(), true,
                 p.cacheStatus(), p.cacheMs(), p.llmMs(), p.promptTokens(), p.completionTokens(), p.costUsd(),
-                p.extractModel(), steps, t0);
+                p.extractModel(), steps, t0, lang(p.lang()));
         // Corrected values replace the low-confidence extraction for the next scan of this image.
         store.set(CanonicalHasher.extractKey(p.imageHash()),
                 json.writeValueAsString(new ExtractionEntry(label, LlmGateway.Usage.none())), EXTRACT_TTL);
@@ -225,15 +248,16 @@ public class AgentRuntimeHarness {
     private ScanResponse complete(String scanId, Caller caller, LabelExtraction label, RuleProfile profile,
                                   String question, String imageHash, boolean hitl, String extractCacheStatus,
                                   long cacheMs, long extractLlmMs, long pt, long ct, BigDecimal cost,
-                                  String extractModel, List<Step> steps, long t0) {
+                                  String extractModel, List<Step> steps, long t0, String lang) {
         String itemHash = hasher.itemHash(label);
         String key = CanonicalHasher.verdictKey(itemHash, profile.ruleVersion(), props.ai().promptVersion())
-                + (question == null ? "" : ":q:" + Integer.toHexString(question.toLowerCase(Locale.ROOT).hashCode()));
+                + (question == null ? "" : ":q:" + Integer.toHexString(question.toLowerCase(Locale.ROOT).hashCode()))
+                + (lang.equals("en") ? "" : ":l:" + lang);
 
         long tv = System.nanoTime();
         SingleFlightCache.Result<VerdictBundle> vr = cache.getOrCompute(key, VERDICT_TTL,
                 s -> json.readValue(s, VerdictBundle.class), json::writeValueAsString,
-                () -> evaluate(label, profile, question, steps));
+                () -> evaluate(label, profile, question, steps, lang));
         VerdictBundle v = vr.value();
         long verdictCacheMs = Math.max(0, ms(tv) - (vr.hit() ? 0 : v.llmMs() + v.dbMs()));
 
@@ -259,7 +283,7 @@ public class AgentRuntimeHarness {
         return response;
     }
 
-    private VerdictBundle evaluate(LabelExtraction label, RuleProfile profile, String question, List<Step> steps) {
+    private VerdictBundle evaluate(LabelExtraction label, RuleProfile profile, String question, List<Step> steps, String lang) {
         long td = System.nanoTime();
         List<AdditiveInfo> found = additives.findMatches(label.additiveCodes(), label.ingredients());
         long dbMs = ms(td);
@@ -270,7 +294,7 @@ public class AgentRuntimeHarness {
         steps.add(new Step("RULE_ENGINE", verdict.status() + " · " + verdict.triggeredRules().size() + " rules", ms(tr)));
 
         QueryRouter.Route route = router.route(label, found, question);
-        LlmGateway.Explanation ex = llm.explain(route.modelId(), EXPLAIN_SYSTEM, explainPrompt(label, verdict, found, question));
+        LlmGateway.Explanation ex = llm.explain(route.modelId(), EXPLAIN_SYSTEM, explainPrompt(label, verdict, found, question, lang));
         String explanation = enforceInvariants(verdict, ex);
         steps.add(new Step("SYNTHESIS", route.path() + " · " + ex.usage().modelId(), ex.usage().latencyMs()));
 
@@ -301,7 +325,7 @@ public class AgentRuntimeHarness {
                 .collect(Collectors.joining("; ")) + ".";
     }
 
-    private String explainPrompt(LabelExtraction label, Verdict v, List<AdditiveInfo> found, String question) {
+    private String explainPrompt(LabelExtraction label, Verdict v, List<AdditiveInfo> found, String question, String lang) {
         StringBuilder sb = new StringBuilder();
         sb.append("<verdict status=\"").append(v.status()).append("\">\n");
         v.triggeredRules().forEach(r -> sb.append("- [").append(r.severity()).append("] ").append(r.message())
@@ -315,6 +339,7 @@ public class AgentRuntimeHarness {
                 .append(" (source: ").append(a.sourceCitation()).append(")\n"));
         sb.append("</additive_context>\n");
         if (question != null) sb.append("<shopper_question>").append(question).append("</shopper_question>\n");
+        sb.append("<reply_language>").append(LANGUAGES.get(lang)).append("</reply_language>\n");
         return sb.toString();
     }
 
