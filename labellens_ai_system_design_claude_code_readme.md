@@ -14,7 +14,7 @@ Unlike naive "LLM wrapper" demos, this system treats generative AI as a **bounde
 1. **Raw Data First & Deterministic Core:** Nutritional thresholds, allergen exclusions, and dietary rules are evaluated by deterministic Java domain logic — never delegated to LLM guesswork.
 2. **Multi-Layer Edge & Distributed Caching:** Client-side `IndexedDB` + server-side **Redis** with canonical payload hashing, single-flight stampede protection, and versioned invalidation prevent redundant backend pings and expensive Vision/LLM calls.
 3. **Free-Tier Resilience by Design:** Engineered specifically around the memory, connection, cold-start, and pause constraints of **Vercel Hobby**, **Oracle OCI Always Free**, and **Supabase Free Tier**.
-4. **Data Gunners Visual & Motion Language:** High-contrast brutalist-editorial UI (*Engineering-first*, zero fluff, tactile physics, kinetic marquee tickers, numbered architectural sections `01`–`06`, dark/obsidian industrial canvas with crisp typography and high-precision telemetry).
+4. **Visual & Motion Language:** High-contrast brutalist-editorial UI (*Engineering-first*, zero fluff, tactile physics, kinetic marquee tickers, numbered architectural sections `01`–`06`, dark/obsidian industrial canvas with crisp typography and high-precision telemetry).
 
 ---
 
@@ -278,13 +278,11 @@ create table ai_audit_logs (
 
 ---
 
-## 7. Visual Design & Motion Specification (Data Gunners Aesthetic)
-
-To achieve the exact visual authority and kinetic dynamism of **Data Gunners** (`datagunners.com`), the frontend on Vercel **MUST** implement the following design system:
+## 7. Visual Design & Motion Specification
 
 ### 7.1 Color Palette & Surface Hierarchy
 
-> **As built:** the shipped product uses a lime signal (`#A0F110`) instead of amber, with a light and a dark theme. The live token table is in [§10.8](#108-design-system-as-built). The palette below is the original brief.
+> **As built:** the shipped product uses a lime signal (`#A0F110`) instead of amber, with a light and a dark theme. The live token table is in [§9.7](#97-design-system-as-built). The palette below is the original brief.
 
 - **Primary Canvas:** `#09090B` (Deep Obsidian) & `#111114` (Elevated Architectural Panel)
 - **Structural Borders:** `1px solid rgba(255, 255, 255, 0.08)` with crisp corner tick marks (`+`) on cards
@@ -307,7 +305,7 @@ To achieve the exact visual authority and kinetic dynamism of **Data Gunners** (
   - `04 // HOW THE HARNESS WORKS` — 4 numbered engineering phases (`01 Extract & Sanitize` $\rightarrow$ `02 Canonical Cache` $\rightarrow$ `03 Rule Engine` $\rightarrow$ `04 Grounded Synthesis`).
 
 ### 7.3 Motion & Dynamic Interactions (Framer Motion)
-- **Infinite Kinetic Marquee Ticker** below the hero (mirroring Data Gunners' dual-band separator):
+- **Infinite Kinetic Marquee Ticker** below the hero:
   `DETERMINISTIC RULES FIRST ✦ ZERO HALLUCINATED THRESHOLDS ✦ L1/L2 CANONICAL CACHE ✦ SPRING BOOT 4 RUNTIME ✦ SUPABASE PGVECTOR ✦ FINOPS OBSERVABILITY ✦`
 - **Staggered Masked Line Reveals** on hero headlines (`y: 40 -> 0`, `opacity: 0 -> 1`, cubic-bezier `[0.16, 1, 0.3, 1]`).
 - **Interactive Telemetry Drawer / Pipeline Stepper:** Live step-by-step highlight as a scan passes through `Guardrail -> Redis L2 -> Rule Engine -> Hybrid RAG -> Verdict`.
@@ -345,29 +343,13 @@ labellens-ai/
 
 ---
 
-## 9. Claude Code Implementation Prompt / Execution Plan
+## 9. As-Built Extensions (December 2026)
 
-When starting a session with **Claude Code** inside this repository, execute in this exact sequence:
-
-1. **Phase 1 — Infrastructure & Database:**
-   - Generate `docker-compose.yml` for `redis:7-alpine` (with `maxmemory 512mb` and `maxmemory-policy allkeys-lru`) and the Spring Boot 4 backend.
-   - Output Supabase SQL migrations (`supabase/migrations/001_init.sql`) including seed data for common E-numbers/additives.
-2. **Phase 2 — Spring Boot 4 Backend (Java 21):**
-   - Scaffold Spring Boot 4 project with Web, Validation, Data Redis, JDBC/PostgreSQL (configured for Supavisor port `6543` with `prepareThreshold=0`), and Spring AI.
-   - Implement `CanonicalHasher`, `SingleFlightCacheService`, `DeterministicRuleEngine`, `AgentRuntimeHarness`, and `AuditTelemetryService`.
-   - Include unit tests proving: (a) deterministic rules override LLM text, (b) rule version bump bypasses old verdict cache, (c) concurrent duplicate scans trigger only one LLM call.
-3. **Phase 3 — Next.js Frontend (Vercel PWA + Data Gunners Design System):**
-   - Scaffold Next.js App Router + Tailwind CSS + Framer Motion + IndexedDB (`idb`).
-   - Build the high-contrast `#09090B` obsidian engineering interface with kinetic marquee, numbered sections `01`–`04`, live mobile camera/upload label scanner, HITL low-confidence confirmation step, and live Redis/FinOps telemetry panel.
----
-
-## 10. As-Built Extensions (December 2026)
-
-Sections 1–9 are the original blueprint. This section documents what is live at
+Sections 1–8 are the original blueprint. This section documents what is live at
 **https://ll-three-tau.vercel.app**: the parts added on top of the blueprint, with
 diagrams and the reasoning behind each decision.
 
-### 10.1 Production Topology
+### 9.1 Production Topology
 
 ```mermaid
 flowchart LR
@@ -415,7 +397,7 @@ browser, so the common case is free, fast and works with a sleeping backend.
 Servers are only involved for things that need a secret: creating accounts,
 writing to the shared product base and calling the paid AI model.
 
-### 10.2 How a Recommendation Is Produced (four layers)
+### 9.2 How a Recommendation Is Produced (four layers)
 
 ```mermaid
 flowchart TB
@@ -436,7 +418,7 @@ WARN = *Oprezno*, FAIL = *Ne preporučuje se*.
 is the product knowledge base (L3). It gives the rules, the swap finder and future ML
 models more data to work with.
 
-### 10.3 Product Knowledge Base (ML-ready)
+### 9.3 Product Knowledge Base (ML-ready)
 
 ```mermaid
 erDiagram
@@ -475,7 +457,7 @@ erDiagram
 - **Growth:** `POST /api/products/learn {barcode}`. The server re-fetches the product itself, so clients cannot inject data. It then calls `learn_product(jsonb)` (SECURITY DEFINER, service role only), which upserts the row, files it under the most specific matching subcategory and increments `scan_count`.
 - **Access:** RLS lets everyone read; only the server writes.
 
-### 10.4 Accounts, Roles & Row-Level Security
+### 9.4 Accounts, Roles & Row-Level Security
 
 ```mermaid
 flowchart LR
@@ -492,44 +474,7 @@ flowchart LR
 
 Roles are checked inside Postgres by `my_role()` (SECURITY DEFINER), so the UI can never grant itself rights. A trigger, `guard_role_change`, blocks self-promotion.
 
-### 10.5 Sign-up With E-mail Code (switchable)
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor U as User
-    participant W as Login page
-    participant S as /api/auth/signup
-    participant V as /api/auth/verify
-    participant DB as Supabase Auth + signup_codes
-    participant M as SMTP (Brevo, nodemailer)
-
-    U->>W: name, e-mail, password
-    W->>S: POST
-    alt SMTP configured
-        S->>DB: create user (unconfirmed)
-        S->>DB: store sha256(code) · 10 min · 5 tries
-        S->>M: send 6-digit code
-        W-->>U: 6 boxes (paste / one-time-code autofill)
-        U->>W: code
-        W->>V: POST {email, code}
-        V->>DB: compare hash (timing-safe), confirm user
-        W->>DB: sign in → redirect to top of page
-    else SMTP not configured (current)
-        S->>DB: create user (confirmed)
-        W->>DB: sign in immediately
-    end
-```
-
-Protection layers:
-- honeypot field;
-- per-IP rate limits;
-- 45 s resend cooldown;
-- codes stored only as hashes.
-
-To switch codes on, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM` in Vercel. Nothing in the code changes.
-
-### 10.6 Reports (multi-product, printable)
+### 9.5 Reports (multi-product, printable)
 
 ```mermaid
 flowchart LR
@@ -559,7 +504,7 @@ flowchart LR
 - traffic-light cells and a branded footer;
 - options for photos, reasons, swaps and compact layout.
 
-### 10.7 Recent Scans Workspace (device-only CRUD)
+### 9.6 Recent Scans Workspace (device-only CRUD)
 
 | Capability | Where it lives |
 | :--- | :--- |
@@ -572,9 +517,11 @@ flowchart LR
 | **Programs** ("Kućna kupovina", "Za mamu"…): create, rename, recolour, delete, switch, move products between them; new scans land in the open program | localStorage `ll-collections` (`spaces`, `active`) |
 | **One report per program**: Main uses `ll-report`, every other program `ll-report:<id>`; the title defaults to the program name | localStorage |
 
-**Why device-only:** history is personal and must work offline in a shop aisle, so nothing leaves the phone. Only the anonymous product data feeds the shared knowledge base (§10.3).
+**Why device-only:** history is personal and must work offline in a shop aisle, so nothing leaves the phone. Only the anonymous product data feeds the shared knowledge base (§9.3).
 
-### 10.8 Design System (as built)
+> **Update:** signed in, history now also syncs to the account and to shared family programs (§9.9). Signed out it stays on the device, as described here.
+
+### 9.7 Design System (as built)
 
 | Token | Light | Dark | Use |
 | :--- | :--- | :--- | :--- |
@@ -604,7 +551,7 @@ flowchart LR
 
 **Language:** Serbian is the primary UI, English the secondary. Copy is plain and non-technical: *"Saznaj strukturu i kvalitet proizvoda."* Every key exists in both dictionaries; this is enforced by TypeScript.
 
-### 10.9 Migrations
+### 9.8 Migrations
 
 | File | Adds |
 | :--- | :--- |
@@ -613,3 +560,53 @@ flowchart LR
 | `003_signup_codes.sql` | hashed e-mail codes (server-only) |
 | `004_products_taxonomy.sql` | `product_categories` (10 + 38), `products` with feature vector |
 | `005_learn_product.sql` | `learn_product(jsonb)` upsert + categorisation, service role only |
+| `006_sync_programs.sql` | account sync: `programs`, `program_items`, `program_members`, invites, `user_state`, Realtime |
+| `007_receipts_community.sql` | fiscal receipts, shelf prices, `latest_prices`, community product submissions (auto-approved on a second matching label) |
+| `008_analytics.sql` | `analytics_overview(weeks)` for analysts |
+| `009_recalls_alerts.sql` | recalls, per-user alerts, push subscriptions, recall matching and label-change triggers |
+| `010_coach.sql` | nutritionist role, consent invites, client overview, notes, assigned rules |
+| `011_drop_rasff.sql` | recalls come only from analysts (no external feed) |
+
+### 9.9 Features Added in December 2026
+
+```mermaid
+flowchart LR
+    subgraph Device["Phone / browser"]
+        Cat[("Offline catalog<br/>~5,500 Serbian products<br/>IndexedDB")]
+        Eng["Rule engine + Nutri-Score estimate"]
+        Voice["Spoken verdict<br/>(speechSynthesis)"]
+        Glu["Blood-glucose curve<br/>(estimate)"]
+    end
+    subgraph Vercel["Vercel routes"]
+        Rec["/api/receipt<br/>(suf.purs.gov.rs)"]
+        Cron["/api/cron/weekly · /api/cron/alerts"]
+    end
+    subgraph Supa["Supabase"]
+        RT["Realtime<br/>program sync · live trip presence + broadcast"]
+        DB[("programs · prices · recalls · alerts · coach")]
+    end
+    Cat --> Eng --> Voice
+    Eng --> Glu
+    Rec --> DB
+    Cron --> DB
+    Device <--> RT <--> DB
+```
+
+| Feature | How it works | Cost |
+| :--- | :--- | :--- |
+| Account sync and shared programs | Scans, categories, rules and lists sync through `programs` / `program_items`; family members join a program by invite link and see changes live (Realtime). | free |
+| Fiscal receipts | The QR code on a Serbian fiscal receipt opens the public `suf.purs.gov.rs` record; lines are matched to products and prices are stored per store. | free (line clean-up uses a small model) |
+| Community product base | A label typed or photographed by a user becomes public once a second person submits matching values, or an analyst approves it. | free |
+| Household | Profiles for each family member (diabetes, kids, pregnancy, …); every product is judged for each of them. | free |
+| Shopping list | Per program, typed or dictated; scanning a product ticks off its item and warns when it fails the rules. | free |
+| Live shopping | In a shared program anyone can start a trip: Realtime presence shows who is in the store, every scan appears for the others at once (broadcast), with per-member warnings and a price estimate from receipts. | free |
+| Weekly overview | Share of products that fit the rules, 8-week trend, goal and streak; optional Monday e-mail. | free (the optional note uses a small model) |
+| Recalls and alerts | Analysts publish recalls; they are matched to people who scanned the product and sent as in-app and Web Push alerts; label changes are detected too. | free |
+| Nutritionist portal | Coach role with consent-based invites, client overview, comments and assigned rules. | free (optional brief uses a model) |
+| Nutri-Score on every product | The official Open Food Facts grade, otherwise estimated on the device from the label with the 2023 formula and marked as an estimate. | free |
+| Offline catalog | `scripts/build-catalog.mjs` builds `public/catalog/rs.json` (Open Food Facts, ODbL; ~0.6 MB compressed). The app stores it in IndexedDB and answers known barcodes instantly, also without signal. | free |
+| Spoken verdict | Store mode: the phone says the verdict, the main reasons, the Nutri-Score, sugar per serving and the best swap. | free |
+| Blood-glucose curve | Glycaemic index and load estimated from carbs, sugar, fibre, protein and fat; an animated curve for one portion next to the best swap. Illustrative, not medical advice. | free |
+
+**Turned off to save cost:** the AI shopping assistant (the endpoint answers 410
+unless `LABELLENS_ASSISTANT_ENABLED=true`) and the EU RASFF import.

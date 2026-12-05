@@ -12,6 +12,9 @@ import { ShoppingList } from "./shopping/ShoppingList";
 import { RecallBanner } from "./alerts/AlertsBell";
 import { allSpaces, MAIN, useCollections } from "@/lib/collections";
 import { shopping } from "@/lib/shopping";
+import { useSettings } from "@/lib/settings";
+import { speak, verdictSpeech } from "@/lib/voice";
+import { ensureCatalog } from "@/lib/catalog";
 import { isReceiptUrl } from "@/lib/receipt";
 import { BarcodeScanner } from "./scanner/BarcodeScanner";
 import { CaptureZone } from "./scanner/CaptureZone";
@@ -26,20 +29,41 @@ import { TelemetryPanel } from "./telemetry/TelemetryPanel";
 import { Alternatives } from "./verdict/Alternatives";
 import { CompareTable } from "./verdict/CompareTable";
 import { VerdictPanel } from "./verdict/VerdictPanel";
+import { GlucoseCurve } from "./verdict/GlucoseCurve";
+import { LiveTrip, TripToasts } from "./shopping/LiveTrip";
+import { connectTrip, disconnectTrip, trip } from "@/lib/trip";
+import { serverId } from "@/lib/sync";
+import { useAuth } from "@/lib/auth";
+import { isDesktop } from "@/lib/device";
 
 const NEEDS_MANUAL = new Set(["PRODUCT_NOT_FOUND", "NO_BARCODE_FOUND", "AI_UNAVAILABLE"]);
 
 export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
   const ll = useLabelLens();
-  const { t } = useT();
+  const { t, lang } = useT();
+  const voiceOn = !!useSettings().voice;
   const [scannerOpen, setScannerOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const [manualKey, setManualKey] = useState(0);
   const [receipt, setReceipt] = useState<{ open: boolean; url: string | null }>({ open: false, url: null });
   const [manualBarcode, setManualBarcode] = useState<string | undefined>();
   const [listOpen, setListOpen] = useState(false);
+  const [tripOpen, setTripOpen] = useState(false);
+  // On a computer "scan" means picking an image (barcode, receipt QR or label photo); on a phone, the camera.
+  const pickRef = useRef<HTMLInputElement>(null);
+  const openScanner = () => { if (isDesktop()) pickRef.current?.click(); else setScannerOpen(true); };
+  const openScannerRef = useRef(openScanner);
+  useEffect(() => { openScannerRef.current = openScanner; });
   const { spaces, active } = useCollections();
   const space = allSpaces(spaces, t).find((s) => s.id === (active ?? MAIN)) ?? { id: MAIN, name: t("rs.mainSpace"), color: "", shared: false };
+  const { session } = useAuth();
+  // Shared program open: join its live-trip channel (who is in the store, what they put in the cart).
+  const tripPid = session && space.shared ? serverId(space.id) : null;
+  useEffect(() => {
+    if (!session || !tripPid) { disconnectTrip(); return; }
+    const md = session.user.user_metadata as { name?: string } | undefined;
+    connectTrip(tripPid, space.id, { id: session.user.id, name: md?.name || session.user.email?.split("@")[0] || "?" });
+  }, [session, tripPid, space.id]);
   /** A scanned product that was on the shopping list but fails the rules. */
   const [listWarn, setListWarn] = useState<string | null>(null);
   const checked = useRef<string | null>(null);
@@ -52,7 +76,17 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
     const hit = shopping.checkOff(space.id, s.productName, barcode, s.status ?? "WARN");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- shows the result of the check-off
     setListWarn(hit?.status === "FAIL" ? hit.text : null);
-  }, [ll.scan, space.id]);
+    if (Date.now() - s.savedAt < 60_000) trip.announce({ hash: s.clientHash, name: s.productName, status: s.status ?? "WARN" }, space.id);
+    if (voiceOn) speak(verdictSpeech(s, t) + (hit?.status === "FAIL" ? ` ${t("vo.listWarn", { x: hit.text })}` : ""), lang);
+  }, [ll.scan, space.id, voiceOn, t, lang]);
+  // Spoken store mode: the best swap, once it has loaded.
+  const toldAlt = useRef<string | null>(null);
+  useEffect(() => {
+    const s = ll.scan, best = ll.alternatives?.items[0];
+    if (!voiceOn || !s || s.status === "PASS" || !best || toldAlt.current === s.clientHash) return;
+    toldAlt.current = s.clientHash;
+    speak(t("vo.alt", { x: [best.product.brands?.split(",")[0], best.product.product_name].filter(Boolean).join(" ") }), lang, false);
+  }, [ll.scan, ll.alternatives, voiceOn, t, lang]);
   const openManual = () => {
     // After "barcode not found", the form keeps that barcode so the label can join the community base.
     setManualBarcode(ll.error?.code === "PRODUCT_NOT_FOUND" ? ll.error.message.match(/\d{8,14}/)?.[0] : undefined);
@@ -63,8 +97,14 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
   const { scanBarcode } = ll;
 
   // Hero "Scan now" asks for the camera; a shared link (?barcode=…) opens that product.
+  // Offline catalog of Serbian products: downloaded once in the background, refreshed every few days.
   useEffect(() => {
-    const open = () => setScannerOpen(true);
+    const id = window.setTimeout(() => void ensureCatalog(), 4000);
+    return () => clearTimeout(id);
+  }, []);
+
+  useEffect(() => {
+    const open = () => openScannerRef.current();
     const onReceipt = (e: Event) => setReceipt({ open: true, url: (e as CustomEvent<string>).detail });
     window.addEventListener("ll:scan", open);
     window.addEventListener("ll:receipt", onReceipt);
@@ -138,7 +178,7 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
                 apiConfigured={ll.apiConfigured}
                 onFile={ll.scanFile}
                 onBarcode={(c) => onCode(c)}
-                onScanCamera={() => setScannerOpen(true)}
+                onScanCamera={() => openScanner()}
                 onManual={openManual}
                 onReceipt={() => setReceipt({ open: true, url: null })}
               />
@@ -163,7 +203,7 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
                     <div className="mt-3 flex flex-wrap gap-2">
                       <button onClick={openManual} className="btn-signal h-10 px-4 text-[14px]"><Camera className="size-4" /> {t("err.manual")}</button>
                       {ll.error.code !== "PRODUCT_NOT_FOUND" && (
-                        <button onClick={() => setScannerOpen(true)} className="btn-ghost h-10 px-4 text-[14px]"><ScanBarcode className="size-4" /> {t("err.camera")}</button>
+                        <button onClick={() => openScanner()} className="btn-ghost h-10 px-4 text-[14px]"><ScanBarcode className="size-4" /> {t("err.camera")}</button>
                       )}
                     </div>
                   )}
@@ -186,7 +226,7 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
               onOpen={(s) => ll.openRecent(s)}
               onRemove={(h) => void ll.removeRecent(h)}
               onClear={() => void ll.clearRecent()}
-              onScan={() => setScannerOpen(true)}
+              onScan={() => openScanner()}
               onManual={openManual}
               onBarcode={onCode}
             />
@@ -207,6 +247,7 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
                   <button onClick={() => setListOpen(true)} className="shrink-0 text-[13px] text-ink-dim underline underline-offset-2">{t("sh.open")}</button>
                 </div>
               )}
+              <GlucoseCurve scan={ll.scan} alternative={ll.alternatives?.items.find((a) => a.status === "PASS") ?? ll.alternatives?.items[0]} />
               <FamilyMatrix subject={subject} />
               {ll.alternatives && <Alternatives data={ll.alternatives} onOpen={ll.openProduct} />}
             </>
@@ -237,6 +278,7 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
         </div>
       </section>
 
+      <input ref={pickRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) { document.getElementById("scanner")?.scrollIntoView({ behavior: "smooth" }); void ll.scanFile(f, ""); } }} />
       <BarcodeScanner open={scannerOpen} onClose={() => setScannerOpen(false)} onCode={onCode} />
       <ShoppingList
         open={listOpen}
@@ -245,14 +287,17 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
         shared={!!space.shared}
         rules={ll.rules}
         onClose={() => setListOpen(false)}
-        onScan={() => setScannerOpen(true)}
+        onScan={() => openScanner()}
+        onTrip={() => { setListOpen(false); setTripOpen(true); }}
       />
+      <LiveTrip open={tripOpen} space={space.id} spaceName={space.name} onClose={() => setTripOpen(false)} onScan={() => { setTripOpen(false); openScanner(); }} />
+      <TripToasts onOpen={() => setTripOpen(true)} />
       <ReceiptSheet
         open={receipt.open}
         url={receipt.url}
         rules={ll.rules}
         onClose={() => setReceipt({ open: false, url: null })}
-        onScanQr={() => { setReceipt({ open: false, url: null }); setScannerOpen(true); }}
+        onScanQr={() => { setReceipt({ open: false, url: null }); openScanner(); }}
         onOpenProduct={(p) => { setReceipt({ open: false, url: null }); ll.openProduct(p); }}
         onImport={ll.importProducts}
       />

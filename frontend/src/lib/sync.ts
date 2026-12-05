@@ -74,7 +74,7 @@ export function useSyncStatus(): SyncStatus {
 }
 
 /** Server id of a local program ("main" is the user's personal program). */
-const serverId = (space: string) => (space === MAIN ? p.mainId : space);
+export const serverId = (space: string) => (space === MAIN ? p.mainId : space);
 const localId = (row: ProgramRow) => (row.personal ? MAIN : row.id);
 const sb = (): SupabaseClient => supabase();
 

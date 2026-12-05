@@ -10,6 +10,8 @@ export interface Settings {
   /** Opt-in: a short weekly summary by e-mail on Monday morning. */
   weeklyEmail: boolean;
   lang?: string;
+  /** Store mode: the phone says each verdict out loud. */
+  voice?: boolean;
 }
 
 const KEY = "ll-settings";

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import clsx from "clsx";
-import { Check, ListChecks, Loader2, Mic, OctagonX, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { Check, ListChecks, Loader2, Mic, OctagonX, Plus, ShoppingCart, Sparkles, Trash2, X } from "lucide-react";
 import { Sheet } from "@/components/scanner/Sheet";
 import { localeOf, useT, type Key } from "@/lib/i18n";
 import { shopping, splitItems, suggest, useShoppingList, type Suggestion } from "@/lib/shopping";
@@ -23,8 +23,8 @@ export function ShoppingButton({ space, onOpen }: { space: string; onOpen: () =>
   );
 }
 
-export function ShoppingList({ open, space, spaceName, shared, rules, onClose, onScan }: {
-  open: boolean; space: string; spaceName: string; shared: boolean; rules: RuleProfile; onClose: () => void; onScan: () => void;
+export function ShoppingList({ open, space, spaceName, shared, rules, onClose, onScan, onTrip }: {
+  open: boolean; space: string; spaceName: string; shared: boolean; rules: RuleProfile; onClose: () => void; onScan: () => void; onTrip?: () => void;
 }) {
   const { t, lang } = useT();
   const items = useShoppingList(space);
@@ -72,6 +72,12 @@ export function ShoppingList({ open, space, spaceName, shared, rules, onClose, o
         <button type="submit" aria-label={t("sh.add")} disabled={!text.trim()} className="flex size-10 items-center justify-center rounded-xl bg-ink text-canvas disabled:opacity-30"><Plus className="size-5" /></button>
       </form>
       <p className="mt-2 text-[12px] text-ink-faint">{listening ? t("sh.listening") : shared ? t("sh.hintShared") : t("sh.hint")}</p>
+      {shared && onTrip && (
+        <button onClick={onTrip} className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-signal/40 bg-signal/10 px-4 py-3 text-left">
+          <ShoppingCart className="size-5 shrink-0 text-signal-ink" />
+          <span className="min-w-0 flex-1"><span className="block text-[14px] font-medium text-ink">{t("tr.title")}</span><span className="block text-[12px] text-ink-dim">{t("tr.cta")}</span></span>
+        </button>
+      )}
 
       {!items.length && <p className="mt-6 rounded-2xl border border-dashed border-line px-4 py-8 text-center text-[14px] text-ink-faint">{t("sh.empty")}</p>}
 

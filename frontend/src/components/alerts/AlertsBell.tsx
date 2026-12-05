@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import clsx from "clsx";
 import { Bell, BellRing, ExternalLink, FlaskConical, ShieldAlert } from "lucide-react";
 import { useAuth } from "@/lib/auth";
@@ -18,6 +19,8 @@ export function AlertsBell() {
   const [feed, setFeed] = useState<Recall[] | null>(null);
   const [push, setPush] = useState<boolean | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState({ right: 16, top: 72 });
   const unread = alerts.filter((a) => !a.read_at);
 
   useEffect(() => {
@@ -30,7 +33,7 @@ export function AlertsBell() {
   useEffect(() => {
     if (!open) return;
     void pushEnabled().then(setPush);
-    const close = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const close = (e: PointerEvent) => { const n = e.target as Node; if (!ref.current?.contains(n) && !panel.current?.contains(n)) setOpen(false); };
     document.addEventListener("pointerdown", close);
     return () => document.removeEventListener("pointerdown", close);
   }, [open]);
@@ -49,28 +52,28 @@ export function AlertsBell() {
 
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen((v) => !v)} aria-label={t("al.title")} aria-expanded={open} className="relative flex size-9 items-center justify-center rounded-full border border-line bg-panel text-ink hover:border-line-strong">
+      <button onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setPos({ right: Math.max(8, window.innerWidth - r.right), top: r.bottom + 8 }); setOpen((v) => !v); }} aria-label={t("al.title")} aria-expanded={open} className="relative flex size-9 items-center justify-center rounded-full border border-line bg-panel text-ink hover:border-line-strong">
         {unread.length ? <BellRing className="size-4 text-fail" /> : <Bell className="size-4" />}
         {unread.length > 0 && <span className="absolute -right-1 -top-1 flex min-w-4 items-center justify-center rounded-full bg-fail px-1 font-mono text-[10px] text-white num">{unread.length}</span>}
       </button>
-      {open && (
-        <div role="dialog" aria-label={t("al.title")} className="absolute right-0 top-11 z-50 w-[min(92vw,380px)] overflow-hidden rounded-2xl border border-line bg-panel shadow-2xl">
-          <div className="flex border-b border-line text-[13px]">
+      {open && createPortal(
+        <div ref={panel} style={{ "--r": `${pos.right}px`, "--t": `${pos.top}px` } as React.CSSProperties} role="dialog" aria-label={t("al.title")} className="fixed inset-x-2 top-[4.75rem] z-[70] flex max-h-[calc(100dvh-5.5rem)] flex-col overflow-hidden rounded-2xl border border-line bg-panel shadow-2xl sm:left-auto sm:right-[var(--r)] sm:top-[var(--t)] sm:max-h-[70dvh] sm:w-[380px]">
+          <div className="flex shrink-0 border-b border-line text-[13px]">
             {(["mine", "eu"] as const).map((k) => (
               <button key={k} onClick={() => setTab(k)} className={clsx("flex-1 py-2.5", tab === k ? "border-b-2 border-signal font-medium text-ink" : "text-ink-dim")}>{t(k === "mine" ? "al.mine" : "al.eu")}</button>
             ))}
           </div>
-          <div className="max-h-[60dvh] overflow-y-auto">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             {tab === "mine" ? (
               !alerts.length ? <p className="px-4 py-8 text-center text-[13px] text-ink-faint">{t("al.empty")}</p> : (
                 <ul className="divide-y divide-line">
                   {alerts.map((a) => (
-                    <li key={a.id} className={clsx("flex gap-3 px-4 py-3", !a.read_at && "bg-fail/5")}>
-                      {a.kind === "recall" ? <ShieldAlert className="mt-0.5 size-5 shrink-0 text-fail" /> : <FlaskConical className="mt-0.5 size-5 shrink-0 text-warn" />}
+                    <li key={a.id} className={clsx("flex gap-2.5 px-3.5 py-2.5", !a.read_at && "bg-fail/5")}>
+                      {a.kind === "recall" ? <ShieldAlert className="mt-0.5 size-4 shrink-0 text-fail" /> : <FlaskConical className="mt-0.5 size-4 shrink-0 text-warn" />}
                       <div className="min-w-0 flex-1">
                         <div className="text-[11px] text-ink-faint">{t(a.kind === "recall" ? "al.recall" : "al.reform")} · {when(a.created_at)}</div>
-                        <div className="text-[14px] text-ink">{a.title}</div>
-                        {a.body && <div className="text-[12px] text-ink-dim">{a.body}</div>}
+                        <div className="line-clamp-2 break-words text-[13px] leading-snug text-ink">{a.title}</div>
+                        {a.body && <div className="line-clamp-2 break-words text-[12px] text-ink-dim">{a.body}</div>}
                         {a.barcode && <a href={`/?barcode=${a.barcode}`} className="mt-1 inline-block text-[12px] text-signal-ink underline underline-offset-2">{t("al.open")}</a>}
                       </div>
                     </li>
@@ -81,9 +84,9 @@ export function AlertsBell() {
               <ul className="divide-y divide-line">
                 <li className="px-4 py-2.5 text-[11px] leading-relaxed text-ink-faint">{t("al.euHint")}</li>
                 {feed.map((r) => (
-                  <li key={r.id} className="px-4 py-3">
+                  <li key={r.id} className="px-3.5 py-2.5">
                     <div className="text-[11px] text-ink-faint">{when(r.published_at)}{r.risk && ` · ${r.risk}`}{r.country && ` · ${r.country}`}</div>
-                    <div className="text-[13px] text-ink">{r.title}</div>
+                    <div className="line-clamp-2 break-words text-[13px] leading-snug text-ink">{r.title}</div>
                     {r.url && <a href={r.url} target="_blank" rel="noreferrer" className="mt-0.5 inline-flex items-center gap-1 text-[12px] text-ink-dim underline underline-offset-2">{t("al.source")} <ExternalLink className="size-3" /></a>}
                   </li>
                 ))}
@@ -91,13 +94,14 @@ export function AlertsBell() {
             )}
           </div>
           {pushSupported() && (
-            <div className="border-t border-line px-4 py-3">
+            <div className="shrink-0 border-t border-line px-3.5 py-2.5">
               {push ? <p className="text-[12px] text-pass">{t("al.pushOn")}</p> : (
                 <button onClick={async () => setPush(await enablePush().catch(() => false))} className="text-[13px] text-ink underline underline-offset-2">{t("al.pushEnable")}</button>
               )}
             </div>
           )}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

@@ -1,3 +1,4 @@
+import { catalogProduct } from "./catalog";
 import { evaluate, findECodes, ruleSummary, splitIngredients } from "./engine";
 import { supabase, supabaseConfigured } from "./supabase";
 import type { NutritionFacts, ProductMeta, RuleProfile, ScanResponse, Status } from "./types";
@@ -35,7 +36,7 @@ export interface OffProduct {
   serving_quantity?: number | string;
   ingredients_analysis_tags?: string[];
   /** Where the data came from when it wasn't Open Food Facts live: LabelLens community base, or our copy of OFF. */
-  ll_source?: "community" | "cache";
+  ll_source?: "community" | "cache" | "offline";
 }
 
 export class ProductNotFound extends Error {}
@@ -57,6 +58,15 @@ export function validBarcode(raw: string): boolean {
  * or doesn't know the product, our own copy answers instead.
  */
 export async function fetchProduct(code: string, signal?: AbortSignal): Promise<OffProduct> {
+  // Offline catalog first: instant, and the only source without signal.
+  const local = await catalogProduct(code);
+  if (local) {
+    if (typeof navigator !== "undefined" && !navigator.onLine) return local;
+    // A community-verified label still wins, if the base answers quickly.
+    const own = await Promise.race([ownProduct(code).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 350))]);
+    return own?.ll_source === "community" ? own : local;
+  }
+  if (typeof navigator !== "undefined" && !navigator.onLine) throw new Error("Offline: this product is not in the offline catalog");
   const own = ownProduct(code).catch(() => null);
   const off = fetchOff(code, signal);
   // The own base usually answers first; give it a moment, OFF keeps loading meanwhile.
@@ -119,7 +129,7 @@ const num = (v: unknown): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
-function nutrition(p: OffProduct): NutritionFacts {
+export function nutrition(p: OffProduct): NutritionFacts {
   const n = p.nutriments ?? {};
   return {
     energyKcal: num(n["energy-kcal_100g"]),

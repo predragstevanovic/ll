@@ -3,7 +3,7 @@
 import { useState } from "react";
 import clsx from "clsx";
 import { motion } from "motion/react";
-import { BookOpen, Check, Loader2, MessageCircleQuestion, ThumbsDown, ThumbsUp } from "lucide-react";
+import { BookOpen, Check, Loader2, MessageCircleQuestion, ThumbsDown, ThumbsUp, Volume2, VolumeX } from "lucide-react";
 import { sendFeedback } from "@/lib/api";
 import { hasKey, useT, type Key } from "@/lib/i18n";
 import { ruleText, summarize } from "@/lib/ruleText";
@@ -11,6 +11,8 @@ import type { NutritionFacts, ScanView, TriggeredRule, RuleProfile } from "@/lib
 import { ScrambleText } from "@/components/motion/ScrambleText";
 import { AtAGlance, NutriScore, ProductHeader, VerdictActions } from "./ProductInsights";
 import { gradeOf } from "@/lib/nutriscore";
+import { setSettings, useSettings } from "@/lib/settings";
+import { speak, stopSpeaking, verdictSpeech, voiceSupported } from "@/lib/voice";
 import { STATUS_STYLE, StatusDot } from "./StatusBadge";
 
 const NUTRIENTS: { key: keyof NutritionFacts; label: Key; unit: string; sub?: boolean }[] = [
@@ -51,9 +53,10 @@ export function VerdictPanel({ scan, rules, inCompare = false, onCompare }: { sc
           {scan.hitlVerified && <span className="border border-pass/40 px-1.5 py-0.5 text-pass">{t("v.hitl")}</span>}
           {scan.source === "L1" && <span className="border border-signal/40 px-1.5 py-0.5 text-signal-ink">{t("v.l1")}</span>}
           {scan.source === "OFF" && scan.subject?.kind === "off" && scan.subject.product.ll_source ? (
-            <span className="border border-signal/40 px-1.5 py-0.5 text-signal-ink">{t(scan.subject.product.ll_source === "community" ? "cm.source" : "cm.cache").toUpperCase()}</span>
+            <span className="border border-signal/40 px-1.5 py-0.5 text-signal-ink">{t(scan.subject.product.ll_source === "community" ? "cm.source" : scan.subject.product.ll_source === "offline" ? "cm.offline" : "cm.cache").toUpperCase()}</span>
           ) : scan.source === "OFF" && <span className="border border-pass/40 px-1.5 py-0.5 text-pass">{t("v.off")}</span>}
           {scan.source === "MANUAL" && <span className="border border-signal/40 px-1.5 py-0.5 text-signal-ink">{t("v.manual")}</span>}
+          <VoiceToggle scan={scan} />
         </div>
 
         <div className="mt-6 flex items-end gap-5">
@@ -239,5 +242,25 @@ function LabelNote({ note }: { note: { q: string; a: string | null; failed?: boo
         <p className="mt-1.5 text-[14px] leading-relaxed text-ink-dim">{note.failed ? t("v.noteFailed") : note.a}</p>
       )}
     </div>
+  );
+}
+
+/** Speaker button: turns the spoken verdict on (and says this one) or off. */
+function VoiceToggle({ scan }: { scan: ScanView }) {
+  const { t, lang } = useT();
+  const { voice } = useSettings();
+  if (!voiceSupported()) return null;
+  return (
+    <button
+      onClick={() => {
+        if (voice) { stopSpeaking(); setSettings({ voice: false }); }
+        else { setSettings({ voice: true }); speak(verdictSpeech(scan, t), lang); }
+      }}
+      aria-pressed={!!voice}
+      title={t(voice ? "vo.off" : "vo.on")}
+      className={clsx("ml-auto inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 font-sans text-[12px] tracking-normal transition", voice ? "border-signal bg-signal/15 text-signal-ink" : "border-line text-ink-dim hover:text-ink")}
+    >
+      {voice ? <Volume2 className="size-3.5" /> : <VolumeX className="size-3.5" />} {t("vo.label")}
+    </button>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useDesktop } from "@/lib/device";
 import { useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
 import clsx from "clsx";
@@ -25,6 +26,7 @@ export function CaptureZone({ phase, upload, apiConfigured, onFile, onBarcode, o
   const [dragging, setDragging] = useState(false);
   const busy = BUSY.includes(phase);
   const { t } = useT();
+  const desktop = useDesktop();
 
   const take = (files: FileList | null) => {
     const f = files?.[0];
@@ -74,8 +76,9 @@ export function CaptureZone({ phase, upload, apiConfigured, onFile, onBarcode, o
               </p>
 
               <button onClick={onScanCamera} className="btn-signal w-full max-w-xs justify-center">
-                <ScanBarcode className="size-5" /> {t("cap.camera")}
+                {desktop ? <><ImageUp className="size-5" /> {t("cap.pick")}</> : <><ScanBarcode className="size-5" /> {t("cap.camera")}</>}
               </button>
+              {desktop && <p className="-mt-2 text-[12px] text-ink-faint">{t("cap.pickHint")}</p>}
 
               <form
                 onSubmit={(e) => { e.preventDefault(); if (code.trim()) onBarcode(code); }}
