@@ -74,7 +74,7 @@ public class AgentRuntimeHarness {
             The verdict status and triggered rules you receive were computed deterministically and are final:
             never change, soften, or contradict them, and never state a different status.
             Use only the label data and additive context provided; if something is not in the context, say it is unknown.
-            Write 3 to 5 short sentences. No medical diagnoses, no markdown headings.
+            Write 3 to 5 short sentences of plain text. No medical diagnoses, no markdown of any kind (no asterisks, headings or lists).
             If the shopper asked a question, answer it directly in the first sentence.
             Write in the language named in <reply_language>.
             """;
@@ -305,7 +305,8 @@ public class AgentRuntimeHarness {
 
     /** Output guardrail: the model's text may explain the verdict, never overrule it. */
     static String enforceInvariants(Verdict verdict, LlmGateway.Explanation ex) {
-        String text = ex.text() == null ? "" : ex.text().strip();
+        // Plain text only: the app shows the answer as is, so markdown emphasis would show as asterisks.
+        String text = ex.text() == null ? "" : ex.text().replaceAll("(?m)\\*\\*|__|^#+\\s*", "").strip();
         if (ex.refused() || text.isEmpty()) return deterministicSummary(verdict);
         var m = CONTRADICTION.matcher(text);
         while (m.find()) {
