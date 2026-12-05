@@ -3,7 +3,7 @@
 import { useState } from "react";
 import clsx from "clsx";
 import { motion } from "motion/react";
-import { BookOpen, Check, ThumbsDown, ThumbsUp } from "lucide-react";
+import { BookOpen, Check, Loader2, MessageCircleQuestion, ThumbsDown, ThumbsUp } from "lucide-react";
 import { sendFeedback } from "@/lib/api";
 import { hasKey, useT, type Key } from "@/lib/i18n";
 import { ruleText, summarize } from "@/lib/ruleText";
@@ -86,6 +86,7 @@ export function VerdictPanel({ scan, rules, inCompare = false, onCompare }: { sc
             <BookOpen className="size-3.5" /> {local ? t("v.plain") : t("v.grounded")}
           </div>
           <p className="text-[17px] leading-relaxed text-ink">{explanation}</p>
+          {scan.subject?.kind === "manual" && scan.subject.entry.note && <LabelNote note={scan.subject.entry.note} />}
           {(scan.source === "NETWORK" || scan.source === "L1") && <Feedback scan={scan} />}
           <VerdictActions scan={scan} rules={rules} explanation={explanation ?? ""} inCompare={inCompare} onCompare={onCompare} />
         </div>
@@ -215,6 +216,24 @@ function Feedback({ scan }: { scan: ScanView }) {
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/** The answer to a question asked while entering the label, kept with the label. */
+function LabelNote({ note }: { note: { q: string; a: string | null; failed?: boolean } }) {
+  const { t } = useT();
+  return (
+    <div className="mt-5 rounded-xl border border-signal/40 bg-signal/5 p-4">
+      <div className="mb-2 flex items-center gap-1.5 font-mono text-[11px] tracking-[0.12em] text-signal-ink">
+        <MessageCircleQuestion className="size-3.5" /> {t("v.note")}
+      </div>
+      <p className="text-[14px] font-medium text-ink">{note.q}</p>
+      {note.a == null ? (
+        <p className="mt-1.5 flex items-center gap-2 text-[14px] text-ink-dim"><Loader2 className="size-4 animate-spin" /> {t("v.noteWait")}</p>
+      ) : (
+        <p className="mt-1.5 text-[14px] leading-relaxed text-ink-dim">{note.failed ? t("v.noteFailed") : note.a}</p>
+      )}
     </div>
   );
 }

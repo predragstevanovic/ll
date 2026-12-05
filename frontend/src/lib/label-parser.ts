@@ -31,12 +31,12 @@ type Field = keyof NutritionFacts;
 const NAMES: { field: Field | "sodium"; re: string }[] = [
   { field: "saturatedFatG", re: "zasicen\\w*|zasicenje|saturat\\w*|satures|saturi|saturadas|saturados|nasycen\\w*|nasycone|gesattigte\\w*|verzadigd\\w*|telitett\\w*|nasicene|saturate|of which saturates" },
   { field: "sugarG", re: "secer\\w*|sugars?|cukr\\w*|zahar\\w*|zucker|suikers?|sucres?|zuccheri|azucares|acucares|cukrok|sladkorji" },
-  { field: "carbohydrateG", re: "ugljen\\w* hidrat\\w*|ugljikohidrat\\w*|ugljeni|carbohydrat\\w*|sacharid\\w*|glucides?|kohlenhydrat\\w*|koolhydrat\\w*|carboidrati|hidratos de carbono|weglowodany|szenhidrat\\w*|ogljikovi hidrati|hidrati" },
+  { field: "carbohydrateG", re: "ugljen\\w* ?h[il1]drat\\w*|ugljikohidrat\\w*|ugljen\\w*|carbohydrat\\w*|sacharid\\w*|glucides?|kohlenhydrat\\w*|koolhydrat\\w*|carboidrati|hidratos de carbono|weglowodany|szenhidrat\\w*|ogljikovi hidrati|hidrati" },
   { field: "fiberG", re: "vlakn\\w*|fibre|fiber|vlaknin\\w*|ballaststoff\\w*|voedingsvezel\\w*|vezels?|fibres alimentaires|fibra|fibras|blonnik|rost|fibre alimentare|dietary fiber" },
   { field: "proteinG", re: "protein\\w*|belancevin\\w*|bjelancevin\\w*|beljakovine|bilkovin\\w*|eiwei\\w*|eiwit\\w*|bialko|feherje|proteines" },
   { field: "saltG", re: "salt|so|sol|soli|sul|sare|salz|zout|sel|sale|sal|so\\b" },
   { field: "sodium", re: "sodium|natrium|sodio" },
-  { field: "fatG", re: "masti|mast|masnoc\\w*|fat|fats|total fat|tuky|grasimi|fett|vet|vetten|matieres grasses|grassi|grasas|lipidos|gorduras|tluszcz|zsir|mascobe|mascoba" },
+  { field: "fatG", re: "mast[il1|]|masti|mast|masnoc\\w*|fat|fats|total fat|tuky|grasimi|fett|vet|vetten|matieres grasses|grassi|grasas|lipidos|gorduras|tluszcz|zsir|mascobe|mascoba" },
 ];
 const NAME_RE = new RegExp(`(?<![a-z])(${NAMES.map((n) => `(?<${n.field}>${n.re})`).join("|")})(?![a-z])`, "g");
 
@@ -111,6 +111,8 @@ export function parseLabel(raw: string): ParsedLabel {
     else nutrition[h.field] = v;
   }
 
+  columnLayout(s, hits, nutrition);
+
   // Salt = sodium × 2.5 (EU Regulation 1169/2011, Annex I); US panels list only sodium.
   if (nutrition.saltG == null && sodium != null) nutrition.saltG = Math.round(sodium * 2.5 * 100) / 100;
 
@@ -126,6 +128,35 @@ export function parseLabel(raw: string): ParsedLabel {
 
   sanitize(nutrition);
   return { nutrition, ingredients, found: Object.keys(nutrition).length, basis, usPanel };
+}
+
+/**
+ * Two-column tables often come out of OCR as all the names first, then all
+ * the values ("Masti / Ugljeni hidrati / So … 30 g / 5,1 g / 1,3 g"). When a
+ * run of at least three names has no number between them, the amounts after
+ * the run are given to the names in the same order. Fills only what the
+ * stream reading above left empty, or what it took from that value column.
+ */
+function columnLayout(s: string, hits: { field: Field | "sodium"; start: number; end: number }[], nutrition: ParsedLabel["nutrition"]) {
+  const strip = (t: string) => t.replace(/\d+(\.\d+)?\s*kj|\d+(\.\d+)?\s*kcal/g, " ");
+  let i = 0;
+  while (i < hits.length) {
+    let j = i;
+    while (j + 1 < hits.length && !/\d/.test(strip(s.slice(hits[j].end, hits[j + 1].start)))) j++;
+    const run = hits.slice(i, j + 1).filter((h, k, a) => h.field && a.findIndex((x) => x.field === h.field) === k);
+    if (run.length >= 3) {
+      const tail = strip(s.slice(hits[j].end, hits[j].end + 400));
+      const amounts = [...tail.matchAll(/(<\s*)?(\d{1,4}(?:\.\d{1,3})?)\s*(mg|g)?(?![\d.%])/g)].slice(0, run.length);
+      if (amounts.length === run.length) {
+        run.forEach((h, k) => {
+          if (h.field === "sodium") return;
+          const v = amountIn(amounts[k][0], h.field);
+          if (v != null) nutrition[h.field] = v;
+        });
+      }
+    }
+    i = j + 1;
+  }
 }
 
 /** Physical consistency checks that repair typical OCR slips. Mutates and returns `n`. */

@@ -5,6 +5,8 @@ export interface ManualEntry {
   name: string;
   nutrition: NutritionFacts;
   ingredientsText: string;
+  /** A question asked while entering the label; the AI answer is kept as the label's note. */
+  note?: { q: string; a: string | null; failed?: boolean };
 }
 
 /** Values typed from the pack by the user: no camera, no model, still a deterministic verdict. */

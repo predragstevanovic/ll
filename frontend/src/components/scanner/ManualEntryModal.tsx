@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { Camera, Check, Loader2, PenLine, TriangleAlert } from "lucide-react";
+import { Camera, Check, Loader2, MessageCircleQuestion, PenLine, Sparkles, TriangleAlert, X } from "lucide-react";
+import { extractLabel } from "@/lib/api";
+import { prepareImage } from "@/lib/image";
 import { useT } from "@/lib/i18n";
 import type { ManualEntry } from "@/lib/manual";
 import { getCountry } from "@/lib/country";
@@ -30,18 +32,21 @@ const parse = (v: string) => {
 
 type Ocr =
   | { state: "idle" }
-  | { state: "reading"; progress: number; preview: string }
-  | { state: "done"; found: number; preview: string; text: string; basis: "100g" | "serving"; us: boolean }
+  | { state: "reading"; progress: number; preview: string; ai?: boolean }
+  | { state: "done"; found: number; preview: string; text: string; basis: "100g" | "serving"; us: boolean; ai?: boolean; aiFailed?: boolean }
   | { state: "failed"; preview: string; text?: string };
 
 /**
- * Snap the label and the form fills itself (on-device OCR), or type it.
- * Auto-filled values stay editable and are highlighted so you check them
- * before the verdict: the same human-in-the-loop idea as the AI path.
+ * Snap the label and the form fills itself, or type it. With the AI reader on
+ * (Anthropic Claude on the backend) the photo is read by the vision model;
+ * otherwise, or when it fails, by on-device OCR. Auto-filled values stay
+ * editable and are highlighted so you check them before the verdict.
+ * "Ask AI" attaches a question; its answer becomes the label's note.
  */
-export function ManualEntryModal({ open, photo, onClose, onSubmit }: {
+export function ManualEntryModal({ open, photo, ai = false, onClose, onSubmit }: {
   open: boolean;
   photo?: File;
+  ai?: boolean;
   onClose: () => void;
   onSubmit: (e: ManualEntry) => void;
 }) {
@@ -53,28 +58,57 @@ export function ManualEntryModal({ open, photo, onClose, onSubmit }: {
   const [zeroed, setZeroed] = useState<Set<string>>(new Set());
   const submitRef = useRef<HTMLButtonElement>(null);
   const [ingredients, setIngredients] = useState("");
-  const [ocr, setOcr] = useState<Ocr>(() => (photo ? { state: "reading", progress: 0, preview: URL.createObjectURL(photo) } : { state: "idle" }));
+  const [asking, setAsking] = useState(false);
+  const [question, setQuestion] = useState("");
+  const [ocr, setOcr] = useState<Ocr>(() => (photo ? { state: "reading", progress: 0, preview: URL.createObjectURL(photo), ai } : { state: "idle" }));
   const fileRef = useRef<HTMLInputElement>(null);
   const started = useRef(false);
 
+  const fill = (nutrition: Partial<Record<string, number | null>>) => {
+    const next: Record<string, string> = {};
+    for (const [k, v] of Object.entries(nutrition)) if (v != null && FIELDS.some((f) => f.key === k)) next[k] = String(v).replace(".", lang === "en" ? "." : ",");
+    const missing = Object.keys(next).length > 0 ? FIELDS.map((f) => f.key as string).filter((k) => !(k in next)) : [];
+    setValues((old) => ({ ...old, ...Object.fromEntries(missing.filter((k) => !old[k]?.trim()).map((k) => [k, "0"])), ...next }));
+    setFilled(new Set(Object.keys(next)));
+    setZeroed(new Set(missing));
+    if (missing.length < FIELDS.length) {
+      // jump straight to the check button once the fields are on screen
+      window.setTimeout(() => {
+        submitRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        submitRef.current?.focus({ preventScroll: true });
+      }, 250);
+    }
+    return Object.keys(next).length;
+  };
+
+  /** The vision model reads the label; null when it can't (then the device reads it). */
+  const readWithAi = async (file: File, preview: string) => {
+    if (!ai) return false;
+    setOcr({ state: "reading", progress: 0.15, preview, ai: true });
+    try {
+      const img = await prepareImage(file);
+      setOcr({ state: "reading", progress: 0.4, preview, ai: true });
+      const res = await extractLabel(img.blob);
+      if (!res.foodLabel) return false;
+      const found = fill(res.nutrition);
+      if (found === 0) return false;
+      if (res.productName?.trim()) setName((n) => n.trim() ? n : res.productName!.trim().slice(0, 80));
+      if (res.ingredients.length) setIngredients(res.ingredients.join(", ").slice(0, 2000));
+      setOcr({ state: "done", found, preview, text: "", basis: "100g", us: false, ai: true });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   const run = async (file: File, preview: string) => {
+    if (await readWithAi(file, preview)) return;
+    const aiFailed = ai;
     try {
       const res = await readLabel(file, (p) => setOcr({ state: "reading", progress: p, preview }));
-      const next: Record<string, string> = {};
-      for (const [k, v] of Object.entries(res.nutrition)) next[k] = String(v).replace(".", lang === "en" ? "." : ",");
-      const missing = res.found > 0 ? FIELDS.map((f) => f.key as string).filter((k) => !(k in next)) : [];
-      setValues((old) => ({ ...old, ...Object.fromEntries(missing.filter((k) => !old[k]?.trim()).map((k) => [k, "0"])), ...next }));
-      setFilled(new Set(Object.keys(next)));
-      setZeroed(new Set(missing));
-      if (res.found > 0) {
-        // jump straight to the check button once the fields are on screen
-        window.setTimeout(() => {
-          submitRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-          submitRef.current?.focus({ preventScroll: true });
-        }, 250);
-      }
+      fill(res.nutrition);
       if (res.ingredients) setIngredients(res.ingredients);
-      setOcr(res.found > 0 ? { state: "done", found: res.found, preview, text: res.text, basis: res.basis, us: res.usPanel } : { state: "failed", preview, text: res.text });
+      setOcr(res.found > 0 ? { state: "done", found: res.found, preview, text: res.text, basis: res.basis, us: res.usPanel, aiFailed } : { state: "failed", preview, text: res.text });
     } catch {
       setOcr({ state: "failed", preview });
     }
@@ -92,7 +126,7 @@ export function ManualEntryModal({ open, photo, onClose, onSubmit }: {
     const f = files?.[0];
     if (!f) return;
     const preview = URL.createObjectURL(f);
-    setOcr({ state: "reading", progress: 0, preview });
+    setOcr({ state: "reading", progress: 0, preview, ai });
     void run(f, preview);
   };
 
@@ -104,12 +138,13 @@ export function ManualEntryModal({ open, photo, onClose, onSubmit }: {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (invalid || empty || reading) return;
-    onSubmit({ name, nutrition: parsed as NutritionFacts, ingredientsText: ingredients });
+    const q = asking ? question.trim() : "";
+    onSubmit({ name, nutrition: parsed as NutritionFacts, ingredientsText: ingredients, ...(q ? { note: { q, a: null } } : {}) });
     onClose();
   };
 
   return (
-    <Sheet wide open={open} onClose={onClose} title={t("me.title")} eyebrow={<span className="flex items-center gap-2"><PenLine className="size-4" /> {t("me.eyebrow")}</span>}>
+    <Sheet wide open={open} onClose={onClose} title={t("me.title")} eyebrow={<span className="flex items-center gap-2">{ai ? <Sparkles className="size-4" /> : <PenLine className="size-4" />} {t(ai ? "me.eyebrowAi" : "me.eyebrow")}</span>}>
       <div className="mb-6 overflow-hidden rounded-2xl border border-line bg-canvas">
         <div className="flex items-center gap-4 p-4">
           {"preview" in ocr ? (
@@ -122,16 +157,17 @@ export function ManualEntryModal({ open, photo, onClose, onSubmit }: {
             {ocr.state === "idle" && <p className="text-[13px] leading-relaxed text-ink-dim">{t("me.snapHint")}</p>}
             {ocr.state === "reading" && (
               <>
-                <p className="flex items-center gap-2 text-[14px] text-ink"><Loader2 className="size-4 animate-spin" /> {t("me.reading", { p: Math.round(ocr.progress * 100) })}</p>
+                <p className="flex items-center gap-2 text-[14px] text-ink"><Loader2 className="size-4 animate-spin" /> {ocr.ai ? t("me.readingAi") : t("me.reading", { p: Math.round(ocr.progress * 100) })}</p>
                 <div className="mt-2 h-1 overflow-hidden rounded-full bg-line">
                   <div className="h-full bg-signal transition-[width] duration-300" style={{ width: `${Math.max(4, ocr.progress * 100)}%` }} />
                 </div>
-                <p className="mt-1.5 text-[11px] text-ink-faint">{t("me.firstRun")} · {t("me.langs", { l: ["English", getCountry().name].join(" + ") })}</p>
+                {!ocr.ai && <p className="mt-1.5 text-[11px] text-ink-faint">{t("me.firstRun")} · {t("me.langs", { l: ["English", getCountry().name].join(" + ") })}</p>}
               </>
             )}
             {ocr.state === "done" && (
               <>
                 <p className="flex items-start gap-2 text-[14px] text-ink"><Check className="mt-0.5 size-4 shrink-0 text-pass" /> {t("me.filled", { n: ocr.found })}</p>
+                {ocr.aiFailed && <p className="mt-1.5 text-[12px] leading-snug text-warn">{t("me.aiFailed")}</p>}
                 {ocr.us && <p className={clsx("mt-1.5 text-[12px] leading-snug", ocr.basis === "serving" ? "text-warn" : "text-ink-dim")}>{t(ocr.basis === "serving" ? "me.perServing" : "me.usPanel")}</p>}
               </>
             )}
@@ -197,6 +233,27 @@ export function ManualEntryModal({ open, photo, onClose, onSubmit }: {
             <pre data-ocr-text className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap rounded-xl border border-line bg-canvas p-3 font-mono text-[11px]">{ocr.text}</pre>
           </details>
         ) : null}
+        {ai && (asking ? (
+          <div className="rounded-xl border border-signal/50 bg-signal/5 p-3">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 font-mono text-[11px] tracking-[0.12em] text-signal-ink"><MessageCircleQuestion className="size-3.5" /> {t("me.ask").toUpperCase()}</span>
+              <button type="button" onClick={() => { setAsking(false); setQuestion(""); }} aria-label={t("me.ask")} className="text-ink-faint hover:text-ink"><X className="size-4" /></button>
+            </div>
+            <textarea
+              autoFocus
+              value={question}
+              onChange={(e) => setQuestion(e.target.value.slice(0, 280))}
+              rows={2}
+              placeholder={t("me.askPh")}
+              className="w-full resize-none bg-transparent text-[15px] text-ink placeholder:text-ink-faint focus:outline-none"
+            />
+            <div className="flex justify-between text-[11px] text-ink-faint"><span>{t("me.askHint")}</span><span className="font-mono num">{question.length}/280</span></div>
+          </div>
+        ) : (
+          <button type="button" onClick={() => setAsking(true)} className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-[13px] text-ink-dim transition hover:border-signal hover:text-ink">
+            <MessageCircleQuestion className="size-4" /> {t("me.ask")}
+          </button>
+        ))}
         <button ref={submitRef} type="submit" disabled={invalid || empty || reading} className="btn-signal w-full scroll-mb-6 focus-visible:ring-4 focus-visible:ring-signal/40 focus:ring-4 focus:ring-signal/40 disabled:opacity-40">
           {t("me.submit")}
         </button>

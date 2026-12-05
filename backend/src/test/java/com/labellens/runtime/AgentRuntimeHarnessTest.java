@@ -101,6 +101,31 @@ class AgentRuntimeHarnessTest {
     }
 
     @Test
+    void extractReturnsValuesWithoutVerdictAndIsCached() {
+        AgentRuntimeHarness.Extracted first = harness.extract(jpeg);
+        AgentRuntimeHarness.Extracted again = harness.extract(jpeg);
+
+        assertThat(first.nutrition().carbohydrateG()).isEqualTo(65.0);
+        assertThat(first.cached()).isFalse();
+        assertThat(again.cached()).isTrue();
+        assertThat(llm.extractCalls).hasValue(1);
+        assertThat(llm.explainCalls).hasValue(0);
+    }
+
+    @Test
+    void askAnswersAboutTypedValuesWithRulesFinal() {
+        llm.explanation = "Yes, in small amounts.";
+        var n = new NutritionFacts(100.0, 0.1, null, 18.0, 17.0, null, 1.2, 2.1);
+
+        ScanResponse r = harness.ask("Ketchup", n, List.of("tomato", "sugar", "E260"), "Is it OK for a child?",
+                RuleProfile.defaults(), GUEST);
+
+        assertThat(r.status()).isEqualTo(Status.FAIL);
+        assertThat(r.explanation()).isEqualTo("Yes, in small amounts.");
+        assertThat(llm.extractCalls).hasValue(0);
+    }
+
+    @Test
     void ruleVersionBumpBypassesOldVerdictCache() {
         RuleProfile v4 = new RuleProfile(4, 15, 1.5, 5, List.of(), List.of());
         RuleProfile v5 = new RuleProfile(5, 5, 1.5, 5, List.of(), List.of());

@@ -19,7 +19,6 @@ export function CaptureZone({ phase, upload, apiConfigured, onFile, onBarcode, o
   onManual: () => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
-  const [question, setQuestion] = useState("");
   const [code, setCode] = useState("");
   const [dragging, setDragging] = useState(false);
   const busy = BUSY.includes(phase);
@@ -27,7 +26,7 @@ export function CaptureZone({ phase, upload, apiConfigured, onFile, onBarcode, o
 
   const take = (files: FileList | null) => {
     const f = files?.[0];
-    if (f && !busy) onFile(f, question);
+    if (f && !busy) onFile(f, "");
   };
 
   return (
@@ -122,18 +121,6 @@ export function CaptureZone({ phase, upload, apiConfigured, onFile, onBarcode, o
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { take(e.target.files); e.target.value = ""; }} />
       </div>
 
-      {apiConfigured && (
-        <label className="group flex items-center gap-3 rounded-full border border-line bg-panel px-5 transition focus-within:border-signal focus-within:shadow-[0_0_0_4px_rgb(160_241_16/0.15)]">
-          <span className="font-mono text-[11px] tracking-[0.12em] text-ink-faint">{t("cap.ask")}</span>
-          <input
-            value={question}
-            onChange={(e) => setQuestion(e.target.value.slice(0, 280))}
-            placeholder={t("cap.askPh")}
-            className="h-12 flex-1 bg-transparent text-[15px] text-ink placeholder:text-ink-faint focus:outline-none"
-          />
-          <span className="font-mono text-[11px] text-ink-faint num">{question.length}/280</span>
-        </label>
-      )}
     </div>
   );
 }

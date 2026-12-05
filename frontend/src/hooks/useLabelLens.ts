@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { getCountry } from "@/lib/country";
-import { aiEnabled, analyzeLabel, confirmScan, markAiOff } from "@/lib/api";
+import { aiEnabled, analyzeLabel, askLabel, confirmScan, markAiOff } from "@/lib/api";
 import { barcodeFromImage } from "@/lib/barcode";
-import { clientOnlyHits, worst } from "@/lib/engine";
+import { clientOnlyHits, splitIngredients, worst } from "@/lib/engine";
 import { prepareImage } from "@/lib/image";
 import { collections } from "@/lib/collections";
 import * as l1 from "@/lib/l1-cache";
@@ -192,11 +192,31 @@ export function useLabelLens() {
     }
   }, [scan, rules, remember]);
 
-  const submitManual = useCallback((entry: ManualEntry) => {
+  const submitManual = useCallback(async (entry: ManualEntry) => {
     begin();
     setUpload(null);
-    void show({ kind: "manual", entry });
-  }, [show]);
+    await show({ kind: "manual", entry });
+    if (!entry.note || entry.note.a != null) return;
+    // A question asked while entering the label: the AI answer becomes the label's note.
+    const note: NonNullable<ManualEntry["note"]> = await askLabel({
+      productName: entry.name, nutrition: entry.nutrition, ingredients: splitIngredients(entry.ingredientsText),
+      question: entry.note.q, rules,
+    }).then((r) => ({ q: entry.note!.q, a: r.explanation ?? "" }))
+      .catch(() => ({ q: entry.note!.q, a: "", failed: true }));
+    const answered: ManualEntry = { ...entry, note };
+    // Only if the user is still looking at this label.
+    setScan((s) => (s?.subject?.kind === "manual" && s.subject.entry === entry ? evaluateSubject({ kind: "manual", entry: answered }, rules, s) : s));
+    const view = evaluateSubject({ kind: "manual", entry: answered }, rules);
+    await remember(view, rules.ruleVersion);
+    // …and goes straight into the label's own note (Recent scans → edit), after anything already written there.
+    if (!note.failed && note.a) {
+      const old = collections.getMeta(view.clientHash)?.note?.trim();
+      collections.setMeta([view.clientHash], { note: `${old ? `${old}
+
+` : ""}${note.q}
+→ ${note.a}`.slice(-2000) });
+    }
+  }, [show, rules, remember]);
 
 
   const removeRecent = useCallback(async (hashes: string[]) => {

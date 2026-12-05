@@ -150,6 +150,56 @@ public class AgentRuntimeHarness {
                 cacheMs, llmMs[0], pt, ct, cost, ext.value().usage().modelId(), steps, t0);
     }
 
+    /** What the vision model read from a label photo, without a verdict: fills the "snap the label" form. */
+    public record Extracted(boolean foodLabel, String productName, NutritionFacts nutrition, List<String> ingredients,
+                            FieldConfidence confidence, String modelId, boolean cached, long ms) {}
+
+    /**
+     * Vision extraction only (same L2 cache and single-flight lock as {@link #analyze}), so the
+     * user can check and edit the values before the rules run.
+     */
+    public Extracted extract(byte[] image) {
+        long t0 = System.nanoTime();
+        counters.hit("extract");
+        String mediaType = guardrail.validateImage(image);
+        SingleFlightCache.Result<ExtractionEntry> ext = cache.getOrCompute(
+                CanonicalHasher.extractKey(hasher.imageHash(image)), EXTRACT_TTL,
+                s -> json.readValue(s, ExtractionEntry.class), json::writeValueAsString,
+                () -> {
+                    LlmGateway.Extraction x = llm.extract(image, mediaType);
+                    return new ExtractionEntry(x.label(), x.usage());
+                });
+        LabelExtraction l = ext.value().label();
+        return new Extracted(l.foodLabel(), l.productName(), l.per100g(), l.ingredients(), l.confidence(),
+                ext.value().usage().modelId(), ext.hit(), ms(t0));
+    }
+
+    private static final Pattern E_CODE = Pattern.compile("\\bE\\s?-?(\\d{3,4}[a-z]?)\\b",Pattern.CASE_INSENSITIVE);
+
+    /**
+     * A question about a label the user checked in the form: the rules run on the confirmed values
+     * and the model answers the question in the explanation.
+     */
+    public ScanResponse ask(String productName, NutritionFacts nutrition, List<String> ingredients, String rawQuestion,
+                            RuleProfile profile, Caller caller) {
+        long t0 = System.nanoTime();
+        counters.hit("ask");
+        String question = guardrail.sanitizeQuestion(rawQuestion);
+        if (question == null) {
+            throw new GuardrailException(HttpStatus.BAD_REQUEST, "QUESTION_EMPTY", "Type a question about the label.");
+        }
+        List<String> ing = ingredients == null ? List.of() : ingredients.stream()
+                .filter(s -> s != null && !s.isBlank()).map(String::strip).limit(80).toList();
+        List<String> codes = ing.stream().flatMap(s -> E_CODE.matcher(s).results())
+                .map(m -> "E" + m.group(1).toUpperCase(Locale.ROOT)).distinct().toList();
+        LabelExtraction label = new LabelExtraction(true, productName == null ? "" : productName.strip(),
+                nutrition, ing, codes, new FieldConfidence(1, 1, 1, 1, 1));
+        List<Step> steps = new ArrayList<>();
+        steps.add(new Step("GUARDRAIL", "OK question", ms(t0)));
+        return complete(UUID.randomUUID().toString(), caller, label, profile, question, null, true, "MISS",
+                0, 0, 0, 0, BigDecimal.ZERO, "none", steps, t0);
+    }
+
     public ScanResponse confirm(String scanId, NutritionFacts corrected, Caller caller) {
         long t0 = System.nanoTime();
         PendingScan p = store.get(pendingKey(scanId))

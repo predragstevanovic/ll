@@ -474,7 +474,7 @@ function EditSheet({ scan, meta, cols, spaces, name, onClose }: { scan: ScanView
         </>
       )}
       <label className="mt-3 block text-[12px] text-ink-faint">{t("rs.note")}</label>
-      <textarea value={form.note ?? ""} onChange={(e) => setForm({ ...form, note: e.target.value.slice(0, 280) })} rows={3} placeholder={t("rs.notePh")} className={clsx(FIELD, "mt-1 h-auto resize-none py-2.5")} />
+      <textarea value={form.note ?? ""} onChange={(e) => setForm({ ...form, note: e.target.value.slice(0, 2000) })} rows={3} placeholder={t("rs.notePh")} className={clsx(FIELD, "mt-1 h-auto resize-none py-2.5")} />
       <label className="mt-3 flex cursor-pointer items-center gap-2.5 text-[14px] text-ink">
         <input type="checkbox" checked={!!form.fav} onChange={(e) => setForm({ ...form, fav: e.target.checked })} className="size-4 accent-[var(--color-signal-ink)]" />
         <Star className="size-4 text-signal-ink" /> {t("rs.fav")}

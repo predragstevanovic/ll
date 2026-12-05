@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -58,6 +59,25 @@ public class ScanController {
         RuleProfile rules = resolveRules(caller, rulesJson);
         ScanResponse r = harness.analyze(image.getBytes(), question, rules, caller);
         return respond(r);
+    }
+
+    /** Vision extraction only: the "snap the label" form fills itself and the user checks it. */
+    @PostMapping(value = "/extract", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public AgentRuntimeHarness.Extracted extract(@RequestPart("image") MultipartFile image) throws IOException {
+        return harness.extract(image.getBytes());
+    }
+
+    public record AskRequest(@Size(max = 120) String productName, NutritionFacts nutrition,
+                             @Size(max = 80) List<String> ingredients, @Size(max = 500) String question,
+                             RuleProfile rules) {}
+
+    /** A question about a label the user typed or checked; the answer comes back as the explanation. */
+    @PostMapping("/ask")
+    public ScanResponse ask(@Valid @RequestBody AskRequest body, Authentication auth) {
+        var caller = Callers.from(auth);
+        RuleProfile rules = resolveRules(caller, body.rules() == null ? null : json.writeValueAsString(body.rules()));
+        return harness.ask(body.productName(), body.nutrition() == null ? NutritionFacts.empty() : body.nutrition(),
+                body.ingredients(), body.question(), rules, caller);
     }
 
     @PostMapping("/{scanId}/confirm")

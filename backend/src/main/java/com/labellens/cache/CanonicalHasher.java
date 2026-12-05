@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -51,7 +52,8 @@ public class CanonicalHasher {
         NutritionFacts n = x.per100g();
         String canonical = String.join("|",
                 norm(x.productName()),
-                List.of(n.energyKcal(), n.fatG(), n.saturatedFatG(), n.carbohydrateG(),
+                // Arrays.asList, not List.of: a value missing on the label is null and List.of rejects nulls.
+                Arrays.asList(n.energyKcal(), n.fatG(), n.saturatedFatG(), n.carbohydrateG(),
                         n.sugarG(), n.fiberG(), n.proteinG(), n.saltG()).stream()
                         .map(v -> v == null ? "-" : String.format(Locale.ROOT, "%.1f", v))
                         .collect(Collectors.joining(",")),

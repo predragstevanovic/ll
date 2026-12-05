@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import { BrainCircuit, Database, ScanText, Sparkles, Zap } from "lucide-react";
+import { BrainCircuit, Database, ScanText, Sparkles, Workflow, Zap } from "lucide-react";
 import { useT } from "@/lib/i18n";
 
 /**
@@ -9,12 +9,14 @@ import { useT } from "@/lib/i18n";
  * the on-device reader is a neural network (Tesseract LSTM), the label AI is
  * Anthropic Claude through the paid API key, and every scan enriches the
  * product knowledge base that the rules and future models draw on. Redis
- * (L2, canonical keys + single-flight locks) keeps repeated scans off the model.
+ * (L2, canonical keys + single-flight locks) keeps repeated scans off the model;
+ * every scan request runs on its own Java 21 virtual thread (spring.threads.virtual).
  */
 const LAYERS = [
   { icon: ScanText, k: "arch.1" },
   { icon: BrainCircuit, k: "arch.2" },
   { icon: Zap, k: "arch.5" },
+  { icon: Workflow, k: "arch.6" },
   { icon: Database, k: "arch.3" },
   { icon: Sparkles, k: "arch.4" },
 ] as const;
@@ -22,7 +24,7 @@ const LAYERS = [
 export function Architecture() {
   const { t } = useT();
   return (
-    <div data-reveal className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-6 [&>*]:lg:col-span-2 [&>*:nth-child(n+4)]:lg:col-span-3">
+    <div data-reveal className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {LAYERS.map(({ icon: Icon, k }, i) => (
         <motion.div
           key={k}

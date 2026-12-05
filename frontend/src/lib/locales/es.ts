@@ -507,6 +507,9 @@ const dict: Partial<Record<Key, string>> = {
   "arch.5.t": "Caché Redis de alto rendimiento",
   "arch.5.b": "Una capa Redis entre la app y el modelo de IA sirve los escaneos repetidos desde memoria en milisegundos; las claves canónicas y los bloqueos single-flight garantizan que cada producto se analice una sola vez, incluso con mucha carga simultánea.",
   "arch.5.m": "REDIS · CACHÉ L2 · SINGLE-FLIGHT",
+  "arch.6.t": "Hilos virtuales para cada escaneo",
+  "arch.6.b": "Cada solicitud de escaneo se ejecuta en su propio hilo virtual de Java 21, así el backend atiende miles de escaneos a la vez con solo unos pocos hilos del sistema. Mientras un escaneo espera al modelo de IA, a Redis o a la base de datos, su hilo virtual se aparca y libera la CPU para otros escaneos, y luego continúa justo donde se detuvo.",
+  "arch.6.m": "JAVA 21 · LOOM · HILOS VIRTUALES",
   "rep.titleLabel": "Título del informe"
 };
 

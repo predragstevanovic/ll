@@ -183,6 +183,7 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
         key={ll.ocrRequest ? `ocr-${ll.ocrRequest.id}` : `m-${manualKey}`}
         open={manualOpen || !!ll.ocrRequest}
         photo={ll.ocrRequest?.file}
+        ai={ll.apiConfigured}
         onClose={() => { setManualOpen(false); ll.clearOcr(); }}
         onSubmit={ll.submitManual} />
 

@@ -71,3 +71,31 @@ export function aiEnabled(): Promise<boolean> {
 export function markAiOff() {
   aiState = Promise.resolve(false);
 }
+
+export interface Extracted {
+  foodLabel: boolean;
+  productName: string | null;
+  nutrition: Partial<Record<keyof NutritionFacts, number | null>>;
+  ingredients: string[];
+  modelId: string;
+  cached: boolean;
+  ms: number;
+}
+
+/** The AI label reader only: values come back for the user to check, no verdict yet. */
+export function extractLabel(image: Blob, signal?: AbortSignal) {
+  const form = new FormData();
+  form.append("image", image, "label.jpg");
+  return call<Extracted>("/api/v1/scans/extract", { method: "POST", body: form, signal });
+}
+
+/** A question about a label the user checked; the answer is the response's explanation. */
+export function askLabel(body: { productName: string; nutrition: NutritionFacts; ingredients: string[]; question: string; rules: RuleProfile }) {
+  const { allergens: _a, avoidUltraProcessed: _u, maxFatPer100g: _f, avoid: _v, maxNutriScore: _n, ...serverRules } = body.rules;
+  void _a; void _u; void _f; void _v; void _n;
+  return call<ScanResponse>("/api/v1/scans/ask", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...body, rules: serverRules }),
+  });
+}

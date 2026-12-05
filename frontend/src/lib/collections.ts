@@ -103,6 +103,9 @@ export const collections = {
     const meta = Object.fromEntries(Object.entries(s.meta).map(([k, m]) => [k, m.col === id ? { ...m, col: undefined } : m]));
     write({ collections: s.collections.filter((c) => c.id !== id), meta });
   },
+  getMeta(hash: string): ScanMeta | undefined {
+    return read().meta[hash];
+  },
   setMeta(hashes: string[], patch: ScanMeta) {
     const s = read();
     const meta = { ...s.meta };

@@ -507,6 +507,9 @@ const dict: Partial<Record<Key, string>> = {
   "arch.5.t": "Redis-Cache mit hohem Durchsatz",
   "arch.5.b": "Eine Redis-Schicht zwischen App und KI-Modell liefert wiederholte Scans in Millisekunden aus dem Speicher; kanonische Schlüssel und Single-Flight-Sperren sorgen dafür, dass jedes Produkt auch unter hoher paralleler Last nur einmal analysiert wird.",
   "arch.5.m": "REDIS · L2-CACHE · SINGLE-FLIGHT",
+  "arch.6.t": "Virtuelle Threads für jeden Scan",
+  "arch.6.b": "Jede Scan-Anfrage läuft auf einem eigenen virtuellen Java-21-Thread, sodass das Backend mit wenigen Betriebssystem-Threads Tausende Scans gleichzeitig bedient. Wartet ein Scan auf das KI-Modell, Redis oder die Datenbank, parkt sein virtueller Thread, gibt die CPU für andere Scans frei und macht danach genau dort weiter.",
+  "arch.6.m": "JAVA 21 · LOOM · VIRTUELLE THREADS",
   "rep.titleLabel": "Berichtstitel"
 };
 
