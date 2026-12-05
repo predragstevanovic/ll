@@ -23,7 +23,7 @@ interface ProductRow { barcode: string; name: string; brand: string | null; imag
 export interface ReceiptLine {
   name: string; qty: number; unitPrice: number; total: number;
   food: boolean; query: string;
-  match: { barcode: string; name: string; brand: string | null; imageUrl: string | null; via: "gtin" | "search" } | null;
+  match: { barcode: string; name: string; brand: string | null; imageUrl: string | null; via: "gtin" | "search" | "catalog" } | null;
 }
 export interface ReceiptData {
   invoiceNumber: string; store: string; address: string; taxId: string | null;
@@ -86,11 +86,15 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   let url: URL;
   try { url = new URL(String(body?.url ?? "").trim()); } catch { return NextResponse.json({ code: "NOT_A_RECEIPT" }, { status: 400 }); }
-  if (url.protocol !== "https:" || url.hostname !== "suf.purs.gov.rs" || !url.searchParams.get("vl")) {
+  // vl is base64: read it raw, because searchParams would turn its "+" into spaces.
+  const rawVl = url.search.match(/[?&]vl=([^&#]+)/)?.[1];
+  let vl = "";
+  try { vl = rawVl ? decodeURIComponent(rawVl) : ""; } catch { vl = rawVl ?? ""; }
+  if (!/^https?:$/.test(url.protocol) || url.hostname !== "suf.purs.gov.rs" || !vl) {
     return NextResponse.json({ code: "NOT_A_RECEIPT" }, { status: 400 });
   }
 
-  const res = await fetch(`https://suf.purs.gov.rs/v/?vl=${encodeURIComponent(url.searchParams.get("vl")!)}`, {
+  const res = await fetch(`https://suf.purs.gov.rs/v/?vl=${encodeURIComponent(vl)}`, {
     headers: { Accept: "application/json" }, signal: AbortSignal.timeout(20_000), cache: "no-store",
   }).catch(() => null);
   if (!res?.ok) return NextResponse.json({ code: "RECEIPT_UNAVAILABLE" }, { status: 502 });

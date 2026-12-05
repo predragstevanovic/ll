@@ -297,7 +297,6 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
         url={receipt.url}
         rules={ll.rules}
         onClose={() => setReceipt({ open: false, url: null })}
-        onScanQr={() => { setReceipt({ open: false, url: null }); openScanner(); }}
         onOpenProduct={(p) => { setReceipt({ open: false, url: null }); ll.openProduct(p); }}
         onImport={ll.importProducts}
       />

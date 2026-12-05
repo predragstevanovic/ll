@@ -81,3 +81,10 @@ export async function dropCatalog() {
   await (await db()).clear("products").catch(() => {});
   set({ state: "none", count: 0, version: null });
 }
+
+/** Every catalog product (for matching receipt lines by name); empty when the catalog isn't on the device. */
+export async function allCatalogProducts(): Promise<OffProduct[]> {
+  await ensureCatalog().catch(() => {});
+  if (status.state !== "ready") return [];
+  try { return await (await db()).getAll("products"); } catch { return []; }
+}

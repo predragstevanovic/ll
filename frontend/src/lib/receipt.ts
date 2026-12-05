@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReceiptData, ReceiptLine } from "@/app/api/receipt/route";
-import { fetchProduct, type OffProduct } from "./off";
+import { allCatalogProducts } from "./catalog";
+import { fetchProduct, productName, type OffProduct } from "./off";
 import { itemScore, toItem } from "./report";
 import { evaluateSubject } from "./subject";
 import { supabase, supabaseConfigured } from "./supabase";
@@ -10,14 +11,20 @@ import type { RuleProfile, ScanView, Status } from "./types";
 export type { ReceiptData, ReceiptLine };
 
 /** QR links printed on Serbian fiscal receipts. */
-export const isReceiptUrl = (v: string) => /^https:\/\/suf\.purs\.gov\.rs\/v\/?\?vl=/i.test(v.trim());
+export const isReceiptUrl = (v: string) => /^https?:\/\/suf\.purs\.gov\.rs\/v\/?\?vl=./i.test(v.trim());
+
+/** The receipt link inside any pasted text (a message, a note), always https; or null. */
+export function extractReceiptUrl(text: string): string | null {
+  const m = text.match(/https?:\/\/suf\.purs\.gov\.rs\/v\/?\?vl=[^\s"'<>]+/i);
+  return m ? m[0].replace(/^http:/i, "https:") : null;
+}
 
 export class ReceiptError extends Error {
   constructor(public code: string) { super(code); }
 }
 
 export async function readReceipt(url: string): Promise<ReceiptData> {
-  const r = await fetch("/api/receipt", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) }).catch(() => null);
+  const r = await fetch("/api/receipt", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: extractReceiptUrl(url) ?? url }) }).catch(() => null);
   if (!r) throw new ReceiptError("NETWORK");
   const body = await r.json().catch(() => ({}));
   if (!r.ok) throw new ReceiptError(body.code ?? "RECEIPT_UNAVAILABLE");
@@ -40,6 +47,50 @@ export interface Basket {
   worst: BasketLine | null;
   matched: number;
   food: number;
+}
+
+const fold = (s: string) => toLatin(s).toLowerCase().replace(/đ/g, "dj").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const STOP = new Set(["kom", "kg", "gr", "ml", "pak", "pet", "kut", "fl", "kesa", "lim", "tp", "sz", "pvc", "sa", "za"]);
+const words = (s: string) =>
+  fold(s).replace(/\d+([.,]\d+)?\s*(g|gr|kg|ml|l|kom|%)(?![a-z])/g, " ").split(/[^a-z0-9]+/).filter((w) => w.length >= 2 && !/^\d+$/.test(w) && !STOP.has(w));
+/** "JOG" on a receipt is "jogurt" on the pack: abbreviations match by prefix. */
+const same = (a: string, b: string) => (a.length >= 3 && b.length >= 3 ? a.startsWith(b) || b.startsWith(a) : a === b);
+
+let catIndex: Promise<{ p: OffProduct; w: string[] }[]> | null = null;
+const catalogIndex = () => (catIndex ??= allCatalogProducts().then((all) => {
+  const idx = all.map((p) => ({ p, w: words(`${p.product_name ?? ""} ${p.brands ?? ""}`) })).filter((x) => x.w.length);
+  if (!idx.length) catIndex = null; // not on the device yet: try again next receipt
+  return idx;
+}));
+
+/** Best catalog product for a receipt line: its first word (the product type) must match, and most of the rest. */
+function bestMatch(name: string, index: { p: OffProduct; w: string[] }[]): OffProduct | null {
+  const q = [...new Set(words(name))].slice(0, 6);
+  if (!q.length) return null;
+  let best: OffProduct | null = null, bestScore = 0;
+  for (const it of index) {
+    if (!it.w.some((w) => same(w, q[0]))) continue;
+    const hit = q.filter((t) => it.w.some((w) => same(w, t))).length;
+    if (hit < Math.min(2, q.length) || hit / q.length < 0.5) continue;
+    const score = hit / q.length - it.w.length * 0.004;
+    if (score > bestScore) { bestScore = score; best = it.p; }
+  }
+  return best;
+}
+
+/** Lines the server couldn't place are looked up in the offline catalog on the device (free, no AI). */
+export async function matchFromCatalog(data: ReceiptData): Promise<ReceiptData> {
+  if (!data.lines.some((l) => l.food && !l.match)) return data;
+  const index = await catalogIndex().catch(() => []);
+  if (!index.length) return data;
+  return {
+    ...data,
+    lines: data.lines.map((l) => {
+      if (!l.food || l.match) return l;
+      const p = bestMatch(l.name, index);
+      return p ? { ...l, match: { barcode: p.code, name: productName(p), brand: p.brands?.split(",")[0]?.trim() ?? null, imageUrl: p.image_front_small_url ?? null, via: "catalog" as const } } : l;
+    }),
+  };
 }
 
 /** Loads the matched products (4 at a time) so each line gets a verdict. */

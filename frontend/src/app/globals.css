@@ -442,3 +442,4 @@ html.theme-fade *::after {
 @keyframes gl-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes gl-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { [style*="gl-draw"], [style*="gl-fade"] { animation: none !important; } }
+@keyframes scan-sweep { 0%, 100% { top: 6%; } 50% { top: 94%; } }
