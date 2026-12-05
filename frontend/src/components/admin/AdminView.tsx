@@ -6,6 +6,7 @@ import { Check, Loader2, Pencil, Plus, Tags, Trash2, Users, X } from "lucide-rea
 import { RequireRole } from "@/components/auth/RequireRole";
 import { Analytics } from "./Analytics";
 import { CommunityQueue } from "./CommunityQueue";
+import { RecallForm } from "./RecallForm";
 import { useAuth } from "@/lib/auth";
 import { useCategories } from "@/lib/categories";
 import { type Key, useT } from "@/lib/i18n";
@@ -23,7 +24,10 @@ export function AdminView() {
         <Header />
         <div className="grid gap-5">
           <Analytics />
-          <CommunityQueue />
+          <div className="grid gap-5 lg:grid-cols-2">
+            <CommunityQueue />
+            <RecallForm />
+          </div>
         </div>
         {account?.role === "admin" && (
           <div className="mt-5 grid gap-5 lg:grid-cols-[1.2fr_1fr]">

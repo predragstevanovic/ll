@@ -8,6 +8,7 @@ import { Wordmark } from "@/components/brand/LogoMark";
 import { LangToggle } from "@/components/fx/LangToggle";
 import { ThemeToggle } from "@/components/fx/ThemeToggle";
 import { AccountMenu } from "@/components/auth/AccountMenu";
+import { AlertsBell } from "@/components/alerts/AlertsBell";
 import { useT } from "@/lib/i18n";
 import { apiConfigured } from "@/lib/api";
 
@@ -60,6 +61,7 @@ export function SiteHeader() {
           </span>
           <LangToggle />
           <ThemeToggle />
+          <AlertsBell />
           <AccountMenu />
         </div>
       </div>

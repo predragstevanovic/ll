@@ -10,6 +10,7 @@ import { ReceiptSheet } from "./receipt/ReceiptSheet";
 import { FamilyMatrix } from "./verdict/FamilyMatrix";
 import { ShoppingList } from "./shopping/ShoppingList";
 import { AssistantSheet } from "./assistant/AssistantSheet";
+import { RecallBanner } from "./alerts/AlertsBell";
 import { allSpaces, MAIN, useCollections } from "@/lib/collections";
 import { shopping } from "@/lib/shopping";
 import { isReceiptUrl } from "@/lib/receipt";
@@ -204,6 +205,7 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
           {ll.scan?.state === "COMPLETE" ? (
             <>
               <VerdictPanel scan={ll.scan} rules={ll.rules} inCompare={inCompare} onCompare={subject ? () => ll.toggleCompare(subject) : undefined} />
+              <RecallBanner barcode={subject?.kind === "off" ? subject.product.code : undefined} />
               {listWarn && (
                 <div role="alert" className="mt-5 flex items-start justify-between gap-3 rounded-2xl border border-fail/50 bg-fail/8 px-4 py-3 text-[14px] text-ink">
                   <span>{t("sh.warn", { x: listWarn })}</span>

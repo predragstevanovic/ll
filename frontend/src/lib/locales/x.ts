@@ -118,6 +118,31 @@ export const xEn = {
   "as.err.SIGN_IN_REQUIRED": "Your sign-in expired. Sign in again.",
   "as.tool.search_items": "search", "as.tool.get_item": "product", "as.tool.totals": "totals", "as.tool.find_swaps": "swaps", "as.tool.add_to_shopping_list": "list",
   "dock.assistant": "Assistant", "dock.list": "Shopping list", "dock.receipt": "Fiscal receipt",
+  // weekly overview
+  "wk.kicker": "Weekly overview", "wk.title": "Your week in food", "wk.range": "Week {w} · {a} – {b}",
+  "wk.passShare": "of scanned products fit your rules", "wk.vsPrev": "{n} points vs last week", "wk.scans": "Scans",
+  "wk.empty": "Nothing scanned this week yet. Scan products as you shop and the overview fills in.",
+  "wk.goal": "Weekly goal", "wk.streak": "{n} weeks in a row", "wk.avg": "Average per 100 g",
+  "wk.sugar": "Sugar", "wk.salt": "Salt", "wk.satFat": "Saturated fat", "wk.energy": "Energy",
+  "wk.ultra": "{n} ultra-processed products (NOVA 4).", "wk.trend": "Share that fits your rules, last 8 weeks", "wk.goalLine": "goal {n}%",
+  "wk.weekN": "Week {n}", "wk.noScans": "no scans", "wk.problems": "Most common problems", "wk.none": "No problems this week.",
+  "wk.additives": "Most frequent additives", "wk.note": "Weekly note", "wk.noteHint": "A short AI note on what went well and one concrete step for next week.",
+  "wk.noteMake": "Write the note", "wk.noteAgain": "Write again", "wk.noteErr": "The note isn't available right now.",
+  "wk.email": "Weekly summary by e-mail", "wk.emailHint": " Every Monday morning: last week's numbers and the note. You can turn it off any time.",
+  "nav.week": "Weekly overview", "dock.week": "Weekly overview",
+  // alerts and recalls
+  "al.title": "Alerts", "al.mine": "For you", "al.eu": "EU food alerts",
+  "al.empty": "No alerts. When a product you have is recalled or its label changes, you'll see it here.",
+  "al.recall": "Recall", "al.reform": "Label changed", "al.open": "Open product", "al.source": "Source",
+  "al.euHint": "Alert notifications for food from the EU Rapid Alert System (RASFF). Not every one concerns products sold here.",
+  "al.pushEnable": "Turn on notifications on this device", "al.pushOn": "Notifications are on for this device.",
+  "al.banner": "This product is recalled",
+  "rf.title": "Add a recall", "rf.body": "From a notice by the food safety authority, a store or a RASFF entry. Everyone who has the product in a program gets an alert right away.",
+  "rf.titlePh": "Title (e.g. Recall of chocolate X because of salmonella)", "rf.brand": "Brand", "rf.product": "Product name",
+  "rf.barcodes": "Barcodes (separated by commas)", "rf.reason": "Reason and what to do", "rf.url": "Link to the notice",
+  "rf.save": "Publish recall", "rf.saved": "Published; alerts were sent.", "rf.hint": "Barcodes give exact matches. Without them, brand and product name must both match.",
+
+
 
 
  "an.problems": "Most common problems", "an.products": "Most scanned products",
@@ -233,6 +258,29 @@ export const xSr: Record<XKey, string> = {
   "as.err.SIGN_IN_REQUIRED": "Prijava je istekla. Prijavi se ponovo.",
   "as.tool.search_items": "pretraga", "as.tool.get_item": "proizvod", "as.tool.totals": "zbir", "as.tool.find_swaps": "zamene", "as.tool.add_to_shopping_list": "spisak",
   "dock.assistant": "Asistent", "dock.list": "Spisak za kupovinu", "dock.receipt": "Fiskalni račun",
+  "wk.kicker": "Nedeljni pregled", "wk.title": "Tvoja nedelja u hrani", "wk.range": "{w}. nedelja · {a} – {b}",
+  "wk.passShare": "skeniranih proizvoda odgovara tvojim pravilima", "wk.vsPrev": "{n} poena u odnosu na prošlu nedelju", "wk.scans": "Skeniranja",
+  "wk.empty": "Ove nedelje još ništa nije skenirano. Skeniraj proizvode dok kupuješ i pregled će se popuniti.",
+  "wk.goal": "Nedeljni cilj", "wk.streak": "{n} nedelja zaredom", "wk.avg": "Prosek na 100 g",
+  "wk.sugar": "Šećer", "wk.salt": "So", "wk.satFat": "Zasićene masti", "wk.energy": "Energija",
+  "wk.ultra": "{n} ultra-prerađenih proizvoda (NOVA 4).", "wk.trend": "Udeo koji odgovara pravilima, poslednjih 8 nedelja", "wk.goalLine": "cilj {n}%",
+  "wk.weekN": "{n}. nedelja", "wk.noScans": "nema skeniranja", "wk.problems": "Najčešći problemi", "wk.none": "Ove nedelje nema problema.",
+  "wk.additives": "Najčešći aditivi", "wk.note": "Nedeljni osvrt", "wk.noteHint": "Kratak AI osvrt: šta je bilo dobro i jedan konkretan korak za sledeću nedelju.",
+  "wk.noteMake": "Napiši osvrt", "wk.noteAgain": "Napiši ponovo", "wk.noteErr": "Osvrt trenutno nije dostupan.",
+  "wk.email": "Nedeljni pregled e-poštom", "wk.emailHint": " Svakog ponedeljka ujutru: brojevi prošle nedelje i osvrt. Možeš da isključiš kad god hoćeš.",
+  "nav.week": "Nedeljni pregled", "dock.week": "Nedeljni pregled",
+  "al.title": "Obaveštenja", "al.mine": "Za tebe", "al.eu": "EU upozorenja za hranu",
+  "al.empty": "Nema obaveštenja. Kad se proizvod koji imaš povuče iz prodaje ili mu se promeni deklaracija, videćeš to ovde.",
+  "al.recall": "Povlačenje", "al.reform": "Promenjena deklaracija", "al.open": "Otvori proizvod", "al.source": "Izvor",
+  "al.euHint": "Upozorenja za hranu iz EU sistema brzog uzbunjivanja (RASFF). Ne odnose se sva na proizvode koji se prodaju kod nas.",
+  "al.pushEnable": "Uključi obaveštenja na ovom uređaju", "al.pushOn": "Obaveštenja su uključena na ovom uređaju.",
+  "al.banner": "Ovaj proizvod se povlači iz prodaje",
+  "rf.title": "Dodaj povlačenje", "rf.body": "Iz obaveštenja nadležnog organa, prodavnice ili RASFF unosa. Svi koji imaju proizvod u programu odmah dobijaju obaveštenje.",
+  "rf.titlePh": "Naslov (npr. Povlačenje čokolade X zbog salmonele)", "rf.brand": "Brend", "rf.product": "Naziv proizvoda",
+  "rf.barcodes": "Barkodovi (odvojeni zarezom)", "rf.reason": "Razlog i šta da se radi", "rf.url": "Link do obaveštenja",
+  "rf.save": "Objavi povlačenje", "rf.saved": "Objavljeno; obaveštenja su poslata.", "rf.hint": "Barkodovi daju tačno poklapanje. Bez njih se moraju poklopiti i brend i naziv proizvoda.",
+
+
 
 
  "an.problems": "Najčešći problemi", "an.products": "Najčešće skenirani proizvodi",

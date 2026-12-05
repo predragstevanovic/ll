@@ -95,6 +95,20 @@ export async function issueCode(user: { id: string; email: string }, lang: "sr" 
   await sendCode(user.email, code, lang);
 }
 
+/** Any e-mail from LabelLens (weekly summary, alerts). Throws MAIL_UNAVAILABLE without SMTP. */
+export async function sendMail(to: string, subject: string, text: string, html: string) {
+  if (!mailConfigured()) throw new Error("MAIL_UNAVAILABLE");
+  const port = Number(process.env.SMTP_PORT ?? 465);
+  const transport = nodemailer.createTransport({
+    host: process.env.SMTP_HOST ?? "smtp.gmail.com", port, secure: port === 465,
+    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+  });
+  await transport.sendMail({ from: process.env.MAIL_FROM ?? `LabelLens <${process.env.SMTP_USER}>`, to, subject, text, html });
+}
+
+/** PostgREST / admin API with the service role, for server routes. */
+export const adminFetch = (path: string, init: RequestInit = {}) => sb(path, init);
+
 async function sendCode(to: string, code: string, lang: "sr" | "en") {
   if (!mailConfigured()) {
     // Local development without SMTP: the code goes to the server log only.
