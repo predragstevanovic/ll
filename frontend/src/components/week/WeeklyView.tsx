@@ -11,6 +11,7 @@ import { ruleText } from "@/lib/ruleText";
 import { setSettings, useSettings } from "@/lib/settings";
 import type { ScanView } from "@/lib/types";
 import { lastWeeks, streak, type WeekStats } from "@/lib/weekly";
+import { MyCoach } from "@/components/coach/MyCoach";
 
 const NUTS = [["sugarG", "g", "wk.sugar"], ["saltG", "g", "wk.salt"], ["saturatedFatG", "g", "wk.satFat"], ["energyKcal", "kcal", "wk.energy"]] as const;
 
@@ -57,7 +58,7 @@ export function WeeklyView() {
         <>
           <div className="mt-8 grid gap-4 md:grid-cols-[1.1fr_1fr]">
             <section className="spot p-6">
-              <div className="flex items-start gap-5">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-5">
                 <div>
                   <div className="font-display text-6xl font-bold tracking-[-0.04em] text-ink num">{cur.passPct ?? "–"}<span className="text-3xl text-ink-faint">%</span></div>
                   <div className="mt-1 text-[13px] text-ink-dim">{t("wk.passShare")}</div>
@@ -68,7 +69,7 @@ export function WeeklyView() {
                     </div>
                   )}
                 </div>
-                <div className="ml-auto grid gap-1.5 text-right text-[13px]">
+                <div className="grid grid-cols-2 gap-1.5 text-[13px] sm:ml-auto sm:grid-cols-1 sm:text-right">
                   <span className="text-ink-dim">{t("wk.scans")}: <b className="text-ink num">{cur.scans}</b></span>
                   <span className="text-pass">{t("rep.s.PASS")}: <b className="num">{cur.pass}</b></span>
                   <span className="text-warn">{t("rep.s.WARN")}: <b className="num">{cur.warn}</b></span>
@@ -147,6 +148,7 @@ export function WeeklyView() {
               )}
             </section>
           </div>
+          <MyCoach />
         </>
       )}
     </div>

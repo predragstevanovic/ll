@@ -158,8 +158,8 @@ function UsersCard() {
   return (
     <section className="spot p-6">
       <h2 className="flex items-center gap-2 font-mono text-[11px] tracking-[0.14em] text-ink-faint"><Users className="size-4" /> {t("adm.users")} · {users?.length ?? "…"}</h2>
-      <div className="mt-4 grid grid-cols-3 gap-2 text-[11px] leading-snug text-ink-faint">
-        {(["admin", "analyst", "user"] as const).map((r) => (
+      <div className="mt-4 grid grid-cols-2 gap-2 text-[11px] leading-snug text-ink-faint sm:grid-cols-4">
+        {(["admin", "analyst", "coach", "user"] as const).map((r) => (
           <div key={r} className="rounded-xl border border-line bg-canvas p-2.5"><span className="block text-[12px] font-medium text-ink">{t(`role.${r}`)}</span>{t(`role.${r}.can`)}</div>
         ))}
       </div>
@@ -181,7 +181,7 @@ function UsersCard() {
                 className="h-9 rounded-lg border border-line bg-canvas px-2 text-[13px] text-ink disabled:opacity-60"
                 aria-label={t("adm.role")}
               >
-                {(["admin", "analyst", "user"] as const).map((r) => <option key={r} value={r}>{t(`role.${r}`)}</option>)}
+                {(["admin", "analyst", "coach", "user"] as const).map((r) => <option key={r} value={r}>{t(`role.${r}`)}</option>)}
               </select>
             </li>
           ))}

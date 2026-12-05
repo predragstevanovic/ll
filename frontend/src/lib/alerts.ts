@@ -14,6 +14,7 @@ export function useAlerts() {
   const user = session?.user.id;
   const [list, setList] = useState<Alert[]>([]);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- signed out: no alerts
     if (!user || !supabaseConfigured) { setList([]); return; }
     const sb = supabase();
     const load = () => void sb.from("alerts").select("id,kind,title,body,barcode,read_at,created_at,recall_id").order("created_at", { ascending: false }).limit(50)

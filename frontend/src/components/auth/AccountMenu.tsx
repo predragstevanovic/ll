@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { CalendarDays, FileText, LogIn, LogOut, Settings2 } from "lucide-react";
+import { CalendarDays, Stethoscope, FileText, LogIn, LogOut, Settings2 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 import { supabaseConfigured } from "@/lib/supabase";
@@ -53,6 +53,7 @@ export function AccountMenu() {
               <div className="truncate text-[12px] text-ink-faint">{session.user.email} · {t(`role.${role}`)}</div>
             </div>
             <div className="my-1 h-px bg-line" />
+            {(role === "coach" || role === "admin") && <a role="menuitem" href="/coach" className={ITEM}><Stethoscope className="size-4" /> {t("nav.coach")}</a>}
             <a role="menuitem" href="/week" className={ITEM}><CalendarDays className="size-4" /> {t("nav.week")}</a>
             <a role="menuitem" href="/reports" className={ITEM}><FileText className="size-4" /> {t("nav.reports")}</a>
             {(role === "admin" || role === "analyst") && <a role="menuitem" href="/admin" className={ITEM}><Settings2 className="size-4" /> {t("nav.admin")}</a>}

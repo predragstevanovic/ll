@@ -19,7 +19,7 @@ export function supabase(): SupabaseClient {
   return client;
 }
 
-export type Role = "admin" | "analyst" | "user";
+export type Role = "admin" | "analyst" | "coach" | "user";
 
 export interface AppUser {
   id: string;
@@ -37,7 +37,11 @@ export interface Category {
   preset_id: string | null;
 }
 
-const RANK: Record<Role, number> = { user: 0, analyst: 1, admin: 2 };
+const RANK: Record<Role, number> = { user: 0, coach: 0, analyst: 1, admin: 2 };
 
-/** Does `role` include the rights of `needed`? admin ⊃ analyst ⊃ user. */
-export const atLeast = (role: Role | null | undefined, needed: Role) => !!role && RANK[role] >= RANK[needed];
+/**
+ * Does `role` include the rights of `needed`? admin ⊃ analyst ⊃ user.
+ * Coach (nutritionist) is a side branch: user rights plus the coach portal (admins see it too).
+ */
+export const atLeast = (role: Role | null | undefined, needed: Role) =>
+  !!role && (needed === "coach" ? role === "coach" || role === "admin" : RANK[role] >= RANK[needed]);
