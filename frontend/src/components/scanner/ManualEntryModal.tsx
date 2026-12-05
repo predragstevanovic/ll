@@ -43,8 +43,10 @@ type Ocr =
  * editable and are highlighted so you check them before the verdict.
  * "Ask AI" attaches a question; its answer becomes the label's note.
  */
-export function ManualEntryModal({ open, photo, ai = false, onClose, onSubmit }: {
+export function ManualEntryModal({ open, photo, ai = false, barcode: initialBarcode, onClose, onSubmit }: {
   open: boolean;
+  /** Barcode that wasn't found: the typed label can go to the community base. */
+  barcode?: string;
   photo?: File;
   ai?: boolean;
   onClose: () => void;
@@ -52,6 +54,7 @@ export function ManualEntryModal({ open, photo, ai = false, onClose, onSubmit }:
 }) {
   const { t, lang } = useT();
   const [name, setName] = useState("");
+  const [barcode, setBarcode] = useState(initialBarcode ?? "");
   const [values, setValues] = useState<Record<string, string>>({});
   const [filled, setFilled] = useState<Set<string>>(new Set());
   /** Fields the photo didn't give: set to 0 and marked, so one tap checks the product. */
@@ -139,7 +142,7 @@ export function ManualEntryModal({ open, photo, ai = false, onClose, onSubmit }:
     e.preventDefault();
     if (invalid || empty || reading) return;
     const q = asking ? question.trim() : "";
-    onSubmit({ name, nutrition: parsed as NutritionFacts, ingredientsText: ingredients, ...(q ? { note: { q, a: null } } : {}) });
+    onSubmit({ name, nutrition: parsed as NutritionFacts, ingredientsText: ingredients, ...(barcode.length >= 8 ? { barcode } : {}), ...(q ? { note: { q, a: null } } : {}) });
     onClose();
   };
 
@@ -190,6 +193,10 @@ export function ManualEntryModal({ open, photo, ai = false, onClose, onSubmit }:
       <form onSubmit={submit} className="space-y-5">
         <Field label={t("me.name")}>
           <input value={name} onChange={(e) => setName(e.target.value.slice(0, 80))} placeholder={t("me.namePh")} className={INPUT} />
+        </Field>
+        <Field label={t("cm.barcode")}>
+          <input value={barcode} onChange={(e) => setBarcode(e.target.value.replace(/\D/g, "").slice(0, 14))} inputMode="numeric" placeholder="8606…" className={INPUT} />
+          {barcode.length >= 8 && <p className="mt-1.5 text-[11px] leading-relaxed text-ink-faint">{t("cm.barcodeHint")}</p>}
         </Field>
         <div>
           <div className="mb-2 flex items-baseline justify-between gap-3">

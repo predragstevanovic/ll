@@ -2,7 +2,8 @@
  * Barcode decoding on the device. Uses the native BarcodeDetector where the
  * browser has it (Chrome/Android) and the zxing-wasm ponyfill elsewhere (iOS Safari, Firefox).
  */
-const FORMATS = ["ean_13", "ean_8", "upc_a", "upc_e"] as const;
+/** Retail barcodes, plus QR for the link on Serbian fiscal receipts. */
+const FORMATS = ["ean_13", "ean_8", "upc_a", "upc_e", "qr_code"] as const;
 
 type Detector = { detect(source: ImageBitmapSource): Promise<{ rawValue: string }[]> };
 let detector: Promise<Detector> | null = null;

@@ -13,6 +13,8 @@ import { fetchProduct, ProductNotFound, rankAlternatives, searchCategory, validB
 import { DEFAULT_RULES, normalizeRules, withVersion } from "@/lib/rules";
 import { evaluateSubject, subjectKey, type Subject } from "@/lib/subject";
 import { pushRules } from "@/lib/sync";
+import { isReceiptUrl } from "@/lib/receipt";
+import { submitLabel } from "@/lib/community";
 import { ApiError, type NutritionFacts, type RuleProfile, type ScanView } from "@/lib/types";
 
 export type Phase = "idle" | "preparing" | "lookup" | "analyzing" | "pending" | "confirming" | "done" | "error";
@@ -46,6 +48,8 @@ export function useLabelLens() {
   const [upload, setUpload] = useState<UploadStats | null>(null);
   const [candidates, setCandidates] = useState<{ for: string; items: OffProduct[]; loading: boolean; failed?: boolean } | null>(null);
   const [compare, setCompare] = useState<Subject[]>([]);
+  /** Short message under the scanner (e.g. a label went to the community base). */
+  const [notice, setNotice] = useState<"cm.approved" | "cm.sent" | "cm.signIn" | null>(null);
   /** A photo with no barcode, handed to the on-device label reader. */
   const [ocrRequest, setOcrRequest] = useState<{ id: number; file: File } | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -145,6 +149,12 @@ export function useLabelLens() {
       // A barcode in the photo is the free, exact path: try it first.
       const code = await barcodeFromImage(file);
       if (code && validBarcode(code) && !question.trim()) return scanBarcode(code);
+      // A photo of a fiscal receipt's QR code: open the receipt reader.
+      if (code && isReceiptUrl(code)) {
+        window.dispatchEvent(new CustomEvent("ll:receipt", { detail: code }));
+        setPhase("idle");
+        return;
+      }
 
       if (!(await aiEnabled())) {
         // No barcode and no AI reader: read the label text on the device instead.
@@ -209,6 +219,8 @@ export function useLabelLens() {
     begin();
     setUpload(null);
     await show({ kind: "manual", entry });
+    // With a barcode, the label is offered to the community base (in the background).
+    void submitLabel(entry).then((r) => r && setNotice(r === "approved" ? "cm.approved" : r === "pending" ? "cm.sent" : r === "signin" ? "cm.signIn" : null));
     if (!entry.note || entry.note.a != null) return;
     // A question asked while entering the label: the AI answer becomes the label's note.
     const note: NonNullable<ManualEntry["note"]> = await askLabel({
@@ -252,6 +264,16 @@ export function useLabelLens() {
     }
   }, [show]);
 
+  /** Products from a receipt: each gets its verdict and lands in the open program (no navigation). */
+  const importProducts = useCallback(async (products: OffProduct[]) => {
+    for (const product of products) {
+      const view = evaluateSubject({ kind: "off", product, fetchMs: 0 }, rules);
+      collections.claim(view.clientHash);
+      await l1.putScan(view, 0).catch(() => {});
+    }
+    setRecent((await l1.recentScans().catch(() => [])).filter(notDemo));
+  }, [rules]);
+
   const openProduct = useCallback((product: OffProduct) => {
     void show({ kind: "off", product, fetchMs: 0 });
   }, [show]);
@@ -285,9 +307,10 @@ export function useLabelLens() {
       : null;
 
   return {
+    notice, clearNotice: () => setNotice(null),
     rules, setRules, phase, reveal, scan, error, recent, upload, alternatives, compare,
     ocrRequest, clearOcr: () => setOcrRequest(null),
-    scanFile, scanBarcode, submitManual, confirm, openRecent, removeRecent, clearRecent, openProduct, toggleCompare, reset, apiConfigured: aiReady,
+    scanFile, scanBarcode, submitManual, confirm, openRecent, removeRecent, clearRecent, openProduct, importProducts, toggleCompare, reset, apiConfigured: aiReady,
   };
 }
 

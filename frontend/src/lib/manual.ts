@@ -5,6 +5,8 @@ export interface ManualEntry {
   name: string;
   nutrition: NutritionFacts;
   ingredientsText: string;
+  /** When known (product not found by barcode): the label is offered to the community base. */
+  barcode?: string;
   /** A question asked while entering the label; the AI answer is kept as the label's note. */
   note?: { q: string; a: string | null; failed?: boolean };
 }

@@ -6,6 +6,8 @@ import { useLabelLens } from "@/hooks/useLabelLens";
 import { hasKey, useT } from "@/lib/i18n";
 import { subjectKey } from "@/lib/subject";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { ReceiptSheet } from "./receipt/ReceiptSheet";
+import { isReceiptUrl } from "@/lib/receipt";
 import { BarcodeScanner } from "./scanner/BarcodeScanner";
 import { CaptureZone } from "./scanner/CaptureZone";
 import { HitlVerificationModal } from "./scanner/HitlVerificationModal";
@@ -28,14 +30,23 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const [manualKey, setManualKey] = useState(0);
-  const openManual = () => { setManualKey((k) => k + 1); setManualOpen(true); };
+  const [receipt, setReceipt] = useState<{ open: boolean; url: string | null }>({ open: false, url: null });
+  const [manualBarcode, setManualBarcode] = useState<string | undefined>();
+  const openManual = () => {
+    // After "barcode not found", the form keeps that barcode so the label can join the community base.
+    setManualBarcode(ll.error?.code === "PRODUCT_NOT_FOUND" ? ll.error.message.match(/\d{8,14}/)?.[0] : undefined);
+    setManualKey((k) => k + 1);
+    setManualOpen(true);
+  };
   const pending = ll.phase === "pending" || (ll.phase === "confirming" && ll.scan?.state === "PENDING_VERIFICATION");
   const { scanBarcode } = ll;
 
   // Hero "Scan now" asks for the camera; a shared link (?barcode=…) opens that product.
   useEffect(() => {
     const open = () => setScannerOpen(true);
+    const onReceipt = (e: Event) => setReceipt({ open: true, url: (e as CustomEvent<string>).detail });
     window.addEventListener("ll:scan", open);
+    window.addEventListener("ll:receipt", onReceipt);
     const params = new URLSearchParams(location.search);
     const code = params.get("barcode");
     if (params.get("scan") === "1") {
@@ -46,12 +57,15 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
     if (code) timer = window.setTimeout(() => void scanBarcode(code), 400);
     return () => {
       window.removeEventListener("ll:scan", open);
+      window.removeEventListener("ll:receipt", onReceipt);
       window.clearTimeout(timer);
     };
   }, [scanBarcode]);
 
   const onCode = (code: string) => {
     setScannerOpen(false);
+    // The QR on a fiscal receipt: check the whole basket instead of one product.
+    if (isReceiptUrl(code)) { setReceipt({ open: true, url: code }); return; }
     void ll.scanBarcode(code);
   };
 
@@ -96,7 +110,14 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
                 onBarcode={(c) => onCode(c)}
                 onScanCamera={() => setScannerOpen(true)}
                 onManual={openManual}
+                onReceipt={() => setReceipt({ open: true, url: null })}
               />
+              {ll.notice && (
+                <div role="status" className="flex items-start justify-between gap-3 rounded-2xl border border-signal/40 bg-signal/10 px-4 py-3 text-[13px] leading-relaxed text-ink">
+                  <span>{t(ll.notice)}</span>
+                  <button onClick={ll.clearNotice} aria-label={t("close")} className="shrink-0 text-ink-faint hover:text-ink">×</button>
+                </div>
+              )}
               {ll.error && (
                 <div id="scan-error" tabIndex={-1} role="alert" className="scroll-mt-24 rounded-2xl border border-fail/40 bg-fail/5 px-5 py-4 outline-none">
                   <div className="flex items-start justify-between gap-4">
@@ -179,11 +200,21 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
       </section>
 
       <BarcodeScanner open={scannerOpen} onClose={() => setScannerOpen(false)} onCode={onCode} />
+      <ReceiptSheet
+        open={receipt.open}
+        url={receipt.url}
+        rules={ll.rules}
+        onClose={() => setReceipt({ open: false, url: null })}
+        onScanQr={() => { setReceipt({ open: false, url: null }); setScannerOpen(true); }}
+        onOpenProduct={(p) => { setReceipt({ open: false, url: null }); ll.openProduct(p); }}
+        onImport={ll.importProducts}
+      />
       <ManualEntryModal
         key={ll.ocrRequest ? `ocr-${ll.ocrRequest.id}` : `m-${manualKey}`}
         open={manualOpen || !!ll.ocrRequest}
         photo={ll.ocrRequest?.file}
         ai={ll.apiConfigured}
+        barcode={manualBarcode}
         onClose={() => { setManualOpen(false); ll.clearOcr(); }}
         onSubmit={ll.submitManual} />
 

@@ -3,13 +3,13 @@
 import { useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
 import clsx from "clsx";
-import { ArrowRight, Camera, ImageUp, Loader2, ScanBarcode } from "lucide-react";
+import { ArrowRight, Camera, ImageUp, Loader2, ReceiptText, ScanBarcode } from "lucide-react";
 import type { Phase, UploadStats } from "@/hooks/useLabelLens";
 
 const BUSY: Phase[] = ["preparing", "lookup", "analyzing", "confirming"];
 const BUSY_LABEL = { preparing: "cap.busy.preparing", lookup: "cap.busy.lookup", analyzing: "cap.busy.analyzing", confirming: "cap.busy.confirming" } as const;
 
-export function CaptureZone({ phase, upload, apiConfigured, onFile, onBarcode, onScanCamera, onManual }: {
+export function CaptureZone({ phase, upload, apiConfigured, onFile, onBarcode, onScanCamera, onManual, onReceipt }: {
   phase: Phase;
   upload: UploadStats | null;
   apiConfigured: boolean;
@@ -17,6 +17,8 @@ export function CaptureZone({ phase, upload, apiConfigured, onFile, onBarcode, o
   onBarcode: (code: string) => void;
   onScanCamera: () => void;
   onManual: () => void;
+  /** Fiscal receipt: opens the receipt reader. */
+  onReceipt?: () => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [code, setCode] = useState("");
@@ -103,6 +105,11 @@ export function CaptureZone({ phase, upload, apiConfigured, onFile, onBarcode, o
                 <button onClick={onManual} className="btn-ghost h-10 px-4 text-[14px]">
                   <Camera className="size-4" /> {t("cap.manual")}
                 </button>
+                {onReceipt && (
+                  <button onClick={onReceipt} className="btn-ghost h-10 px-4 text-[14px]">
+                    <ReceiptText className="size-4" /> {t("rc.open")}
+                  </button>
+                )}
               </div>
               <p className="font-mono text-[10px] leading-relaxed tracking-[0.08em] text-ink-faint">
                 {apiConfigured ? t("cap.hintAi") : t("cap.hintFree")}

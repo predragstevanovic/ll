@@ -48,7 +48,9 @@ export function VerdictPanel({ scan, rules, inCompare = false, onCompare }: { sc
           <span>{t("v.kicker")}</span>
           {scan.hitlVerified && <span className="border border-pass/40 px-1.5 py-0.5 text-pass">{t("v.hitl")}</span>}
           {scan.source === "L1" && <span className="border border-signal/40 px-1.5 py-0.5 text-signal-ink">{t("v.l1")}</span>}
-          {scan.source === "OFF" && <span className="border border-pass/40 px-1.5 py-0.5 text-pass">{t("v.off")}</span>}
+          {scan.source === "OFF" && scan.subject?.kind === "off" && scan.subject.product.ll_source ? (
+            <span className="border border-signal/40 px-1.5 py-0.5 text-signal-ink">{t(scan.subject.product.ll_source === "community" ? "cm.source" : "cm.cache").toUpperCase()}</span>
+          ) : scan.source === "OFF" && <span className="border border-pass/40 px-1.5 py-0.5 text-pass">{t("v.off")}</span>}
           {scan.source === "MANUAL" && <span className="border border-signal/40 px-1.5 py-0.5 text-signal-ink">{t("v.manual")}</span>}
         </div>
 

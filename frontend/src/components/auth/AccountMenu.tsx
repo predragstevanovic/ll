@@ -54,7 +54,7 @@ export function AccountMenu() {
             </div>
             <div className="my-1 h-px bg-line" />
             <a role="menuitem" href="/reports" className={ITEM}><FileText className="size-4" /> {t("nav.reports")}</a>
-            {role === "admin" && <a role="menuitem" href="/admin" className={ITEM}><Settings2 className="size-4" /> {t("nav.admin")}</a>}
+            {(role === "admin" || role === "analyst") && <a role="menuitem" href="/admin" className={ITEM}><Settings2 className="size-4" /> {t("nav.admin")}</a>}
             <button role="menuitem" onClick={() => { setOpen(false); void signOut(); }} className={ITEM}><LogOut className="size-4" /> {t("auth.signOut")}</button>
           </motion.div>
         )}

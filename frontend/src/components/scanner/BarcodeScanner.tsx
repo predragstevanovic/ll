@@ -1,5 +1,6 @@
 "use client";
 
+import { isReceiptUrl } from "@/lib/receipt";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { CameraOff, Loader2, ScanBarcode } from "lucide-react";
@@ -40,7 +41,7 @@ function Viewfinder({ onCode }: { onCode: (code: string) => void }) {
           try {
             if (v.readyState >= 2) {
               const found = await detector.detect(v);
-              const code = found.map((f) => f.rawValue).find(validBarcode);
+              const code = found.map((f) => f.rawValue).find((v) => validBarcode(v) || isReceiptUrl(v));
               if (code) {
                 navigator.vibrate?.(60);
                 return onCode(code);

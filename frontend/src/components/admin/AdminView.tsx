@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import clsx from "clsx";
 import { Check, Loader2, Pencil, Plus, Tags, Trash2, Users, X } from "lucide-react";
 import { RequireRole } from "@/components/auth/RequireRole";
+import { Analytics } from "./Analytics";
+import { CommunityQueue } from "./CommunityQueue";
 import { useAuth } from "@/lib/auth";
 import { useCategories } from "@/lib/categories";
 import { type Key, useT } from "@/lib/i18n";
@@ -14,14 +16,21 @@ const COLORS = ["#a0f110", "#7dd3fc", "#fbbf24", "#f472b6", "#f87171", "#a78bfa"
 
 /** Admin: product categories and account roles. Writes are allowed only for admins by RLS. */
 export function AdminView() {
+  const { account } = useAuth();
   return (
-    <RequireRole role="admin">
+    <RequireRole role="analyst">
       <div className="mx-auto max-w-6xl px-5 pb-40 pt-28 md:px-8">
         <Header />
-        <div className="grid gap-5 lg:grid-cols-[1.2fr_1fr]">
-          <CategoriesCard />
-          <UsersCard />
+        <div className="grid gap-5">
+          <Analytics />
+          <CommunityQueue />
         </div>
+        {account?.role === "admin" && (
+          <div className="mt-5 grid gap-5 lg:grid-cols-[1.2fr_1fr]">
+            <CategoriesCard />
+            <UsersCard />
+          </div>
+        )}
       </div>
     </RequireRole>
   );

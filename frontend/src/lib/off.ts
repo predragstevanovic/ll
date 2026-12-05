@@ -1,4 +1,5 @@
 import { evaluate, findECodes, ruleSummary, splitIngredients } from "./engine";
+import { supabase, supabaseConfigured } from "./supabase";
 import type { NutritionFacts, ProductMeta, RuleProfile, ScanResponse, Status } from "./types";
 
 /**
@@ -33,6 +34,8 @@ export interface OffProduct {
   serving_size?: string;
   serving_quantity?: number | string;
   ingredients_analysis_tags?: string[];
+  /** Where the data came from when it wasn't Open Food Facts live: LabelLens community base, or our copy of OFF. */
+  ll_source?: "community" | "cache";
 }
 
 export class ProductNotFound extends Error {}
@@ -47,13 +50,68 @@ export function validBarcode(raw: string): boolean {
   return (10 - (sum % 10)) % 10 === check;
 }
 
+/**
+ * Product by barcode. The LabelLens product base is asked in parallel with
+ * Open Food Facts: a community-verified label (typed or photographed by users,
+ * confirmed by a second user or an analyst) wins; when Open Food Facts is down
+ * or doesn't know the product, our own copy answers instead.
+ */
 export async function fetchProduct(code: string, signal?: AbortSignal): Promise<OffProduct> {
+  const own = ownProduct(code).catch(() => null);
+  const off = fetchOff(code, signal);
+  // The own base usually answers first; give it a moment, OFF keeps loading meanwhile.
+  const mine = await Promise.race([own, new Promise<undefined>((r) => setTimeout(r, 900))]);
+  if (mine?.ll_source === "community") { off.catch(() => {}); return mine; }
+  try {
+    return await off;
+  } catch (e) {
+    if ((e as Error).name === "AbortError") throw e;
+    const fallback = (await own) ?? null;
+    if (fallback) return fallback;
+    throw e;
+  }
+}
+
+async function fetchOff(code: string, signal?: AbortSignal): Promise<OffProduct> {
   const res = await fetch(`${BASE}/api/v2/product/${encodeURIComponent(code)}.json?fields=${FIELDS}`, { signal });
   if (res.status === 404) throw new ProductNotFound(code);
   if (!res.ok) throw new Error(`Open Food Facts is unavailable (${res.status})`);
   const body = await res.json();
   if (body.status !== 1 || !body.product) throw new ProductNotFound(code);
   return { ...body.product, code };
+}
+
+interface ProductRow {
+  barcode: string; name: string; brand: string | null; nutrition: Record<string, number | null>; nutriscore: string | null;
+  nova: number | null; ingredients: string | null; allergens: string[]; additives: string[]; image_url: string | null;
+  categories_tags: string[]; off_category: string | null; source: string;
+}
+
+const NUT: Record<string, string> = {
+  energyKcal: "energy-kcal_100g", fatG: "fat_100g", saturatedFatG: "saturated-fat_100g", carbohydrateG: "carbohydrates_100g",
+  sugarG: "sugars_100g", fiberG: "fiber_100g", proteinG: "proteins_100g", saltG: "salt_100g",
+};
+
+/** A row of public.products in Open Food Facts shape, so the rule engine treats both alike. */
+export function rowToProduct(r: ProductRow): OffProduct {
+  const nutriments: OffProduct["nutriments"] = {};
+  for (const [k, v] of Object.entries(r.nutrition ?? {})) if (v != null && NUT[k]) nutriments[NUT[k]] = v;
+  return {
+    code: r.barcode, product_name: r.name, brands: r.brand ?? undefined, nutriments,
+    nutriscore_grade: r.nutriscore ?? undefined, nova_group: r.nova ?? undefined,
+    ingredients_text: r.ingredients ?? undefined, allergens_tags: r.allergens ?? [], additives_tags: r.additives ?? [],
+    image_front_small_url: r.image_url ?? undefined, categories_tags: r.categories_tags ?? [],
+    compared_to_category: r.off_category ?? undefined,
+    ll_source: r.source === "community" ? "community" : "cache",
+  };
+}
+
+async function ownProduct(code: string): Promise<OffProduct | null> {
+  if (!supabaseConfigured) return null;
+  const { data } = await supabase().from("products")
+    .select("barcode,name,brand,nutrition,nutriscore,nova,ingredients,allergens,additives,image_url,categories_tags,off_category,source")
+    .eq("barcode", code).maybeSingle();
+  return data ? rowToProduct(data as ProductRow) : null;
 }
 
 const num = (v: unknown): number | null => {
