@@ -5,8 +5,10 @@ import clsx from "clsx";
 import { AnimatePresence, motion } from "motion/react";
 import {
   Camera, Check, CheckSquare, ChevronDown, Clock, Layers, FilePlus2, FolderPlus, Hash, MoreHorizontal, Pencil, Plus, ScanBarcode, Search,
-  Square, Star, Trash2, X,
+  Square, Star, Trash2, Users, X,
 } from "lucide-react";
+import { ProgramShare, SyncBadge } from "@/components/sync/ProgramShare";
+import { useSyncStatus } from "@/lib/sync";
 import { COLORS, MAIN, collections, isStarter, spaceOf, useCollections, type Collection, type ScanMeta, type Space } from "@/lib/collections";
 import { localeOf, useT, type Key } from "@/lib/i18n";
 import { itemKey, report, useReport } from "@/lib/report";
@@ -39,6 +41,7 @@ interface Props {
  */
 export function RecentScans({ scans: raw, rules, onOpen, onRemove, onClear, onScan, onManual, onBarcode }: Props) {
   const { t, lang } = useT();
+  const synced = useSyncStatus() !== "off";
   const { collections: rawCols, meta, spaces: userSpaces = [], active: activeRaw } = useCollections();
   const cols = useMemo(() => rawCols.map((c) => (isStarter(c) ? { ...c, name: t(`rs.def.${c.id}` as Key) } : c)), [rawCols, t]);
   const spaces: Space[] = useMemo(() => [{ id: MAIN, name: t("rs.mainSpace"), color: "#a0f110" }, ...userSpaces], [userSpaces, t]);
@@ -125,11 +128,12 @@ export function RecentScans({ scans: raw, rules, onOpen, onRemove, onClear, onSc
       {/* ── head ── */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 font-mono text-[11px] tracking-[0.14em] text-ink-faint"><Clock className="size-3.5" /> {t("rs.kicker")}</div>
+          <div className="flex items-center gap-2 font-mono text-[11px] tracking-[0.14em] text-ink-faint"><Clock className="size-3.5" /> {synced ? t("sy.kicker") : t("rs.kicker")}</div>
           <h3 className="mt-2 font-display text-3xl font-bold tracking-[-0.035em] text-ink md:text-4xl">
             {t("rs.heading")} <span className="text-ink-faint num">{scans.length}</span>
           </h3>
           <SpaceSwitcher spaces={spaces} active={active} counts={perSpace} onSwitch={switchTo} onNew={() => setSpaceEditor("new")} onEdit={(sp) => setSpaceEditor(sp)} />
+          <div><SyncBadge space={spaces.find((x) => x.id === active)} /></div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <AddMenu onScan={onScan} onManual={onManual} onBarcode={onBarcode} onNewSpace={() => setSpaceEditor("new")} onNewGroup={() => setColEditor("new")} />
@@ -428,7 +432,7 @@ function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () 
             exit={{ y: 60, opacity: 0 }}
             transition={{ type: "spring", stiffness: 380, damping: 34 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-t-[1.6rem] border border-line bg-panel p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:rounded-[1.6rem]"
+            className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[1.6rem] border border-line bg-panel p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:rounded-[1.6rem]"
           >
             <div className="mb-4 flex items-center justify-between">
               <h4 className="font-display text-xl font-bold tracking-[-0.02em] text-ink">{title}</h4>
@@ -516,8 +520,9 @@ function GroupEditor({ kind, value, onClose, onDeleted }: { kind: "group" | "spa
         ))}
       </div>
       {err && <p className="mt-3 text-[13px] text-fail">{err}</p>}
+      {kind === "space" && !isNew && value && <ProgramShare space={value as Space} onLeft={() => { onDeleted(value.id); onClose(); }} />}
       <div className="mt-5 flex gap-2">
-        {!isNew && value && (
+        {!isNew && value && !(kind === "space" && (value as Space).owner === false) && (
           <button onClick={() => { if (confirm(kind === "space" ? t("rs.deleteSpaceQ", { x: value.name }) : t("adm.deleteQ", { x: value.name }))) { if (kind === "space") collections.removeSpace(value.id); else collections.remove(value.id); onDeleted(value.id); onClose(); } }} className="flex h-12 items-center gap-2 rounded-2xl bg-fail/12 px-4 text-[14px] text-fail"><Trash2 className="size-4" /> {t("adm.delete")}</button>
         )}
         <button onClick={save} disabled={!name.trim()} className="btn-signal !h-12 flex-1 !rounded-2xl"><Check className="size-4" /> {isNew ? t("rs.create") : t("adm.update")}</button>
@@ -558,6 +563,7 @@ export function SpaceSwitcher({ spaces, active, counts, onSwitch, onNew, onEdit 
         <span className="text-ink-faint">{t("rs.space")}:</span>
         <span className="size-2.5 rounded-full" style={{ background: cur.color }} />
         <span className="max-w-[10rem] truncate font-medium">{cur.name}</span>
+        {cur.shared && <Users className="size-3.5 text-signal-ink" />}
         <ChevronDown className={clsx("size-4 text-ink-faint transition", open && "rotate-180")} />
       </button>
       <AnimatePresence>
@@ -569,6 +575,7 @@ export function SpaceSwitcher({ spaces, active, counts, onSwitch, onNew, onEdit 
                 <button role="menuitemradio" aria-checked={x.id === active} onClick={() => { setOpen(false); onSwitch(x.id); }} className="flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2.5 text-left text-[14px] text-ink">
                   <span className="size-2.5 shrink-0 rounded-full" style={{ background: x.color }} />
                   <span className="truncate">{x.name}</span>
+                  {x.shared && <Users aria-label={t("sy.shared")} className="size-3.5 shrink-0 text-signal-ink" />}
                   <span className="ml-auto font-mono text-[11px] text-ink-faint num">{counts.get(x.id) ?? 0}</span>
                   {x.id === active && <Check className="size-4 shrink-0 text-signal-ink" />}
                 </button>

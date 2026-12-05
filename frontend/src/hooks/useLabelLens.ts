@@ -12,6 +12,7 @@ import type { ManualEntry } from "@/lib/manual";
 import { fetchProduct, ProductNotFound, rankAlternatives, searchCategory, validBarcode, type Alternative, type OffProduct } from "@/lib/off";
 import { DEFAULT_RULES, normalizeRules, withVersion } from "@/lib/rules";
 import { evaluateSubject, subjectKey, type Subject } from "@/lib/subject";
+import { pushRules } from "@/lib/sync";
 import { ApiError, type NutritionFacts, type RuleProfile, type ScanView } from "@/lib/types";
 
 export type Phase = "idle" | "preparing" | "lookup" | "analyzing" | "pending" | "confirming" | "done" | "error";
@@ -53,6 +54,17 @@ export function useLabelLens() {
   useEffect(() => {
     l1.loadProfile().then((p) => p && setRulesState(normalizeRules(p))).catch(() => {});
     l1.recentScans().then((r) => setRecent(r.filter(notDemo))).catch(() => {});
+    // Account sync: products added by family members, or the account's data arriving on a new device.
+    const reload = () => void l1.recentScans().then((r) => setRecent(r.filter(notDemo))).catch(() => {});
+    const remoteRules = (e: Event) => {
+      const next = withVersion(normalizeRules((e as CustomEvent<RuleProfile>).detail));
+      setRulesState(next);
+      l1.saveProfile(next).catch(() => {});
+      setScan((s) => (s?.subject ? evaluateSubject(s.subject, next, s) : s && mergeClientRules(s, next)));
+    };
+    window.addEventListener("ll:recent", reload);
+    window.addEventListener("ll:remote-rules", remoteRules);
+    return () => { window.removeEventListener("ll:recent", reload); window.removeEventListener("ll:remote-rules", remoteRules); };
   }, []);
 
   const remember = useCallback(async (view: ScanView, ruleVersion: number) => {
@@ -67,6 +79,7 @@ export function useLabelLens() {
     const versioned = withVersion(next);
     setRulesState(versioned);
     l1.saveProfile(versioned).catch(() => {});
+    pushRules(versioned);
     setScan((s) => (s?.subject ? evaluateSubject(s.subject, versioned, s) : s && mergeClientRules(s, versioned)));
   }, []);
 

@@ -11,8 +11,24 @@ import type { Key, T } from "./i18n";
 export interface Collection { id: string; name: string; color: string }
 export interface ScanMeta { col?: string; fav?: boolean; name?: string; note?: string; space?: string }
 /** A separate list of scans ("Home shopping", "Work"…). The main one has id "main" and can't be deleted. */
-export interface Space { id: string; name: string; color: string }
-interface State { collections: Collection[]; meta: Record<string, ScanMeta>; spaces?: Space[]; active?: string }
+export interface Space {
+  id: string; name: string; color: string;
+  /** Synced program with more than one member (family list). */
+  shared?: boolean;
+  /** The signed-in user created it (may share, rename for all, delete). */
+  owner?: boolean;
+  members?: number;
+}
+export interface State { collections: Collection[]; meta: Record<string, ScanMeta>; spaces?: Space[]; active?: string }
+
+/** Account sync listens to every local change (see sync.ts). Remote changes are applied with `remote` so they don't echo back. */
+export interface CollectionsHook {
+  meta(hashes: string[]): void;
+  spaces(prev: Space[], next: Space[]): void;
+  categories(): void;
+}
+let hook: CollectionsHook | null = null;
+export const setCollectionsHook = (h: CollectionsHook | null) => { hook = h; };
 
 export const MAIN = "main";
 export const spaceOf = (m?: ScanMeta) => m?.space ?? MAIN;
@@ -51,8 +67,16 @@ function read(): State {
   return cache;
 }
 
-function write(next: State) {
+function write(next: State, remote = false) {
+  const prev = cache;
   cache = next;
+  if (!remote && hook && prev) {
+    const keys = new Set([...Object.keys(prev.meta), ...Object.keys(next.meta)]);
+    const changed = [...keys].filter((k) => prev.meta[k] !== next.meta[k]);
+    if (changed.length) hook.meta(changed);
+    if ((prev.spaces ?? []) !== (next.spaces ?? [])) hook.spaces(prev.spaces ?? [], next.spaces ?? []);
+    if (prev.collections !== next.collections) hook.categories();
+  }
   try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* quota */ }
   listeners.forEach((l) => l());
 }
@@ -84,6 +108,14 @@ export function useCollections(): State {
 }
 
 const uid = () => Math.random().toString(36).slice(2, 9);
+/** Programs get a UUID so the same id works on the server once the user signs in. */
+const pid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${uid()}${uid()}`);
+
+/** Read and replace the whole state; used by account sync (never echoed back to the server). */
+export const collectionsState = {
+  get: (): State => read(),
+  replace: (next: State) => write(next, true),
+};
 
 export const collections = {
   add(name: string, color: string): Collection | null {
@@ -101,7 +133,7 @@ export const collections = {
   remove(id: string) {
     const s = read();
     const meta = Object.fromEntries(Object.entries(s.meta).map(([k, m]) => [k, m.col === id ? { ...m, col: undefined } : m]));
-    write({ collections: s.collections.filter((c) => c.id !== id), meta });
+    write({ ...s, collections: s.collections.filter((c) => c.id !== id), meta });
   },
   getMeta(hash: string): ScanMeta | undefined {
     return read().meta[hash];
@@ -128,7 +160,7 @@ export const collections = {
     const n = name.trim().slice(0, 40);
     const spaces = s.spaces ?? [];
     if (!n || spaces.some((x) => x.name.toLowerCase() === n.toLowerCase())) return null;
-    const sp = { id: uid(), name: n, color };
+    const sp: Space = { id: pid(), name: n, color, owner: true };
     write({ ...s, spaces: [...spaces, sp], active: sp.id });
     return sp;
   },

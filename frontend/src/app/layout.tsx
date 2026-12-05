@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { ActionDock } from "@/components/app/ActionDock";
+import { JoinProgram } from "@/components/sync/JoinProgram";
 import { AuthProvider } from "@/lib/auth";
 import { Interactions } from "@/components/fx/Interactions";
 import { ScrollProgress } from "@/components/fx/ScrollProgress";
@@ -49,6 +50,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <ScrollProgress />
             {children}
             <ActionDock />
+            <JoinProgram />
             <Interactions />
           </AuthProvider>
         </ThemeProvider>

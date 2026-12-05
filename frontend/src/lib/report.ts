@@ -71,12 +71,28 @@ function readKey(k: string): ReportDraft {
 
 const read = () => readKey(keyFor(activeSpace()));
 
-function write(next: ReportDraft) {
-  const k = keyFor(activeSpace());
+/** Account sync: told which program's report changed locally. */
+let hook: ((space: string) => void) | null = null;
+export const setReportHook = (h: ((space: string) => void) | null) => { hook = h; };
+
+function writeKey(space: string, next: ReportDraft, remote = false) {
+  const k = keyFor(space);
   caches.set(k, next);
   try { localStorage.setItem(k, JSON.stringify(next)); } catch { /* quota */ }
   listeners.forEach((l) => l());
+  if (!remote) hook?.(space);
 }
+
+function write(next: ReportDraft) {
+  writeKey(activeSpace(), next);
+}
+
+/** Any program's report draft, read or replaced from the server (no echo). */
+export const reportStore = {
+  get: (space: string) => readKey(keyFor(space)),
+  replace: (space: string, d: ReportDraft | null) => writeKey(space, d && Array.isArray(d.items) ? { ...EMPTY, ...d } : EMPTY, true),
+  drop: (space: string) => { const k = keyFor(space); caches.delete(k); try { localStorage.removeItem(k); } catch { /* ignore */ } },
+};
 
 const subscribe = (cb: () => void) => {
   listeners.add(cb);

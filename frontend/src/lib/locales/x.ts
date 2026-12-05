@@ -1,0 +1,73 @@
+/**
+ * Strings for the account / family / receipt / assistant / alerts / coach
+ * features. Kept apart from i18n.ts so that file stays readable; merged into
+ * the English and Serbian dictionaries there (other languages fall back to English).
+ */
+export const xEn = {
+  // sync & family programs
+  "sy.kicker": "YOUR ACCOUNT · PRIVATE",
+  "sy.on": "Synced to your account",
+  "sy.syncing": "Syncing…",
+  "sy.offline": "Offline: changes are saved and will sync",
+  "sy.error": "Sync paused, retrying",
+  "sy.off": "Only on this device",
+  "sy.signIn": "Sign in to sync and share",
+  "sy.shared": "Shared",
+  "sy.members": "Members: {n}",
+  "sy.share": "Share with family",
+  "sy.shareHint": "Everyone you invite sees and adds products, notes and the report of this program, live.",
+  "sy.invite": "Create invite link",
+  "sy.inviteMade": "Link copied. Send it to whoever should join (valid 7 days).",
+  "sy.copy": "Copy link",
+  "sy.people": "Members",
+  "sy.owner": "owner",
+  "sy.you": "you",
+  "sy.remove": "Remove",
+  "sy.removeQ": "Remove {x} from this program?",
+  "sy.leave": "Leave program",
+  "sy.leaveQ": "Leave \"{x}\"? Its products disappear from your devices; the others keep them.",
+  "sy.signInShare": "Sign in to share this program with your family.",
+  "sy.mainNoShare": "Main is your personal program. Create a new program (e.g. Home shopping) to share it.",
+  "sy.joinTitle": "Join a program",
+  "sy.joinBody": "{who} invites you to \"{p}\" (members: {n}). You'll see and add the same products, notes and report.",
+  "sy.join": "Join",
+  "sy.joined": "You joined \"{p}\".",
+  "sy.joinExpired": "This invite has expired or is no longer valid. Ask for a new link.",
+  "sy.joinSignIn": "Sign in to join",
+  "sy.later": "Not now",
+} as const;
+
+export type XKey = keyof typeof xEn;
+
+export const xSr: Record<XKey, string> = {
+  "sy.kicker": "TVOJ NALOG · PRIVATNO",
+  "sy.on": "Sinhronizovano sa nalogom",
+  "sy.syncing": "Sinhronizujem…",
+  "sy.offline": "Bez mreže: izmene su sačuvane i sinhronizovaće se",
+  "sy.error": "Sinhronizacija pauzirana, pokušavam ponovo",
+  "sy.off": "Samo na ovom uređaju",
+  "sy.signIn": "Prijavi se za sinhronizaciju i deljenje",
+  "sy.shared": "Deljeno",
+  "sy.members": "Članova: {n}",
+  "sy.share": "Podeli sa porodicom",
+  "sy.shareHint": "Svi koje pozoveš vide i dodaju proizvode, beleške i izveštaj ovog programa, uživo.",
+  "sy.invite": "Napravi link za poziv",
+  "sy.inviteMade": "Link je kopiran. Pošalji ga onome ko treba da se pridruži (važi 7 dana).",
+  "sy.copy": "Kopiraj link",
+  "sy.people": "Članovi",
+  "sy.owner": "vlasnik",
+  "sy.you": "ti",
+  "sy.remove": "Ukloni",
+  "sy.removeQ": "Ukloniti {x} iz ovog programa?",
+  "sy.leave": "Napusti program",
+  "sy.leaveQ": "Napustiti „{x}“? Proizvodi nestaju sa tvojih uređaja, ostali članovi ih zadržavaju.",
+  "sy.signInShare": "Prijavi se da bi podelio ovaj program sa porodicom.",
+  "sy.mainNoShare": "Glavni je tvoj lični program. Napravi novi program (npr. Kućna kupovina) da bi ga podelio.",
+  "sy.joinTitle": "Pridruži se programu",
+  "sy.joinBody": "{who} te poziva u „{p}“ (članova: {n}). Videćeš i dodavati iste proizvode, beleške i izveštaj.",
+  "sy.join": "Pridruži se",
+  "sy.joined": "Pridružio si se programu „{p}“.",
+  "sy.joinExpired": "Ovaj poziv je istekao ili više ne važi. Zatraži novi link.",
+  "sy.joinSignIn": "Prijavi se da se pridružiš",
+  "sy.later": "Ne sada",
+};

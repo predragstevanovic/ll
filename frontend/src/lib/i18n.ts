@@ -6,6 +6,7 @@ import de from "./locales/de";
 import es from "./locales/es";
 import fr from "./locales/fr";
 import it from "./locales/it";
+import { xEn, xSr } from "./locales/x";
 
 export type Lang = "en" | "sr" | "es" | "de" | "it" | "fr";
 /** Order shown in the language picker. */
@@ -592,6 +593,7 @@ const en = {
   "v.noteWait": "AI is answering…",
   "v.noteFailed": "The AI couldn't answer right now. Try again later.",
   "rep.titleLabel": "Report title",
+  ...xEn,
 };
 
 export type Key = keyof typeof en;
@@ -1148,6 +1150,7 @@ const sr: Record<Key, string> = {
   "v.noteWait": "AI odgovara…",
   "v.noteFailed": "AI trenutno nije mogao da odgovori. Pokušaj kasnije.",
   "rep.titleLabel": "Naslov izveštaja",
+  ...xSr,
 };
 
 const DICT: Record<Lang, Partial<Record<Key, string>>> = { en, sr, es, de, it, fr };

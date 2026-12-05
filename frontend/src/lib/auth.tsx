@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase, supabaseConfigured, type AppUser } from "./supabase";
+import { startSync } from "./sync";
 
 interface AuthState {
   ready: boolean;
@@ -39,6 +40,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const load = async (s: Session | null) => {
       if (!alive) return;
       setSession(s);
+      void startSync(s?.user.id ?? null);
       if (!s) { setAccount(null); setReady(true); return; }
       const { data } = await sb.from("app_users").select("*").eq("id", s.user.id).maybeSingle();
       if (!alive) return;
