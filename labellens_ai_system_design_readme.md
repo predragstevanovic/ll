@@ -313,12 +313,12 @@ create table ai_audit_logs (
 
 ---
 
-## 8. Monorepo Structure (Claude Code Ready)
+## 8. Monorepo Structure
 
 ```text
 labellens-ai/
 ├── README.md                          # This System Design & Architecture Blueprint
-├── CLAUDE.md                          # Execution rules & coding standards for Claude Code
+├── CLAUDE.md                          # Execution rules & coding standards
 ├── docker-compose.yml                 # Local & OCI production stack (Spring Boot 4 + Redis 7)
 ├── frontend/                          # Vercel Next.js 15+ (App Router, Tailwind, Framer Motion, PWA)
 │   ├── src/
