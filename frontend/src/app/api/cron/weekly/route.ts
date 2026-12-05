@@ -49,7 +49,7 @@ export async function GET(req: Request) {
       const email = ur.ok ? ((await ur.json()) as { email?: string }).email : undefined;
       if (!email) continue;
 
-      const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://labellens.vercel.app";
+      const site = process.env.NEXT_PUBLIC_SITE_URL ?? new URL(req.url).origin;
       const head = sr ? `Prošle nedelje: ${stats.passPct}% proizvoda po tvojim pravilima` : `Last week: ${stats.passPct}% of products fit your rules`;
       const line = sr
         ? `Skenirano ${stats.scans} · preporučeno ${stats.pass} · granično ${stats.warn} · ne preporučuje se ${stats.fail}. Cilj: ${stats.goalPct}%.`

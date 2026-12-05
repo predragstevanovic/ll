@@ -104,12 +104,13 @@ public class AssistController {
 
     static final List<ToolSpec> TOOLS = List.of(
             new ToolSpec("search_items",
-                    "Search the user's scanned products. All filters are optional. Returns up to `limit` products with verdict, top reasons and key nutrients per 100 g.",
+                    "Search the user's scanned products. All filters are optional. Returns up to `limit` products with verdict, top reasons, key nutrients per 100 g and the date it was scanned (addedAt).",
                     Map.of(
                             "query", Map.of("type", "string", "description", "Words in the name, brand, category or note"),
                             "status", Map.of("type", "string", "enum", List.of("PASS", "WARN", "FAIL")),
                             "program", Map.of("type", "string", "description", "Program (list) name, e.g. Main or Home shopping"),
                             "sort_by", Map.of("type", "string", "enum", List.of("sugar", "salt", "fat", "satFat", "kcal", "protein", "fiber", "newest", "worst", "price")),
+                            "since_days", Map.of("type", "integer", "minimum", 1, "maximum", 365, "description", "Only products scanned in the last N days (7 = this past week)"),
                             "limit", Map.of("type", "integer", "minimum", 1, "maximum", 30)),
                     List.of()),
             new ToolSpec("get_item", "Everything known about one product: all nutrients, reasons, additives, allergens, note, price.",
@@ -189,7 +190,8 @@ public class AssistController {
         List<Action> actions = new ArrayList<>();
         String lang = AgentRuntimeHarness.lang(req.lang());
 
-        String system = ASSISTANT_SYSTEM + "\n<household>\n" + household(ctx, items) + "</household>\n<reply_language>"
+        String system = ASSISTANT_SYSTEM + "\n<today>" + java.time.LocalDate.now(java.time.ZoneId.of("Europe/Belgrade")) + "</today>"
+                + "\n<household>\n" + household(ctx, items) + "</household>\n<reply_language>"
                 + AgentRuntimeHarness.LANGUAGES.get(lang) + "</reply_language>";
         List<ChatTurn> history = req.messages().stream()
                 .map(m -> new ChatTurn("assistant".equals(m.role()) ? "assistant" : "user", clip(m.text(), 2000)))
@@ -263,11 +265,14 @@ public class AssistController {
         String status = str(in, "status");
         String program = str(in, "program");
         String sort = Optional.ofNullable(str(in, "sort_by")).orElse("newest");
+        String since = in.get("since_days") instanceof Number d
+                ? java.time.Instant.now().minus(java.time.Duration.ofDays(Math.max(1, Math.min(365, d.longValue())))).toString() : null;
         int limit = in.get("limit") instanceof Number n ? Math.max(1, Math.min(30, n.intValue())) : 12;
         List<String> words = q.isBlank() ? List.of() : List.of(q.split("\\s+"));
         var list = items.stream()
                 .filter(i -> status == null || status.equalsIgnoreCase(i.status()))
                 .filter(i -> program == null || program.equalsIgnoreCase(i.program()))
+                .filter(i -> since == null || (i.addedAt() != null && i.addedAt().compareTo(since) >= 0))
                 .filter(i -> {
                     String hay = String.join(" ", Objects.toString(i.name(), ""), Objects.toString(i.brand(), ""),
                             Objects.toString(i.category(), ""), Objects.toString(i.note(), "")).toLowerCase(Locale.ROOT);
@@ -290,6 +295,7 @@ public class AssistController {
         if (i.brand() != null) m.put("brand", i.brand());
         m.put("verdict", i.status());
         if (i.program() != null) m.put("program", i.program());
+        if (i.addedAt() != null) m.put("addedAt", i.addedAt().length() >= 10 ? i.addedAt().substring(0, 10) : i.addedAt());
         if (i.reasons() != null && !i.reasons().isEmpty()) m.put("reasons", i.reasons().stream().limit(3).toList());
         if (i.nutrition() != null) {
             var n = new LinkedHashMap<String, Object>();
