@@ -7,6 +7,7 @@ import { hasKey, useT } from "@/lib/i18n";
 import { subjectKey } from "@/lib/subject";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { ReceiptSheet } from "./receipt/ReceiptSheet";
+import { FamilyMatrix } from "./verdict/FamilyMatrix";
 import { isReceiptUrl } from "@/lib/receipt";
 import { BarcodeScanner } from "./scanner/BarcodeScanner";
 import { CaptureZone } from "./scanner/CaptureZone";
@@ -170,6 +171,7 @@ export function LabelLensApp({ howItWorks }: { howItWorks?: React.ReactNode }) {
           {ll.scan?.state === "COMPLETE" ? (
             <>
               <VerdictPanel scan={ll.scan} rules={ll.rules} inCompare={inCompare} onCompare={subject ? () => ll.toggleCompare(subject) : undefined} />
+              <FamilyMatrix subject={subject} />
               {ll.alternatives && <Alternatives data={ll.alternatives} onOpen={ll.openProduct} />}
             </>
           ) : (

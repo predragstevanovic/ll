@@ -10,6 +10,7 @@ import { localeOf, useT, type Key } from "@/lib/i18n";
 import type { OffProduct } from "@/lib/off";
 import { basketOf, isReceiptUrl, loadProducts, readReceipt, ReceiptError, saveReceipt, toLatin, type ReceiptData } from "@/lib/receipt";
 import { programRow } from "@/lib/sync";
+import { ruleText } from "@/lib/ruleText";
 import type { RuleProfile, Status } from "@/lib/types";
 
 const PILL: Record<Status, string> = {
@@ -143,7 +144,7 @@ export function ReceiptSheet({ open, url, rules, onClose, onScanQr, onOpenProduc
               <span className="min-w-0 flex-1">
                 <span className="block text-[11px] text-fail">{t("rc.worst")}</span>
                 <span className="block truncate text-[14px] font-medium text-ink">{basket.worst.view?.productName ?? basket.worst.name}</span>
-                <span className="block truncate text-[12px] text-ink-dim">{basket.worst.view?.triggeredRules.filter((r) => r.severity === "FAIL").map((r) => r.message).slice(0, 2).join(" · ")}</span>
+                <span className="block truncate text-[12px] text-ink-dim">{basket.worst.view?.triggeredRules.filter((r) => r.severity === "FAIL").map((r) => ruleText(r, t)).slice(0, 2).join(" · ")}</span>
               </span>
               <span className="font-mono text-[13px] text-ink num">{money(basket.worst.total)}</span>
             </button>

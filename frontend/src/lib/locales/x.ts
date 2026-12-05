@@ -85,7 +85,17 @@ export const xEn = {
   "an.t.users": "accounts", "an.t.items": "products in programs", "an.t.sharedPrograms": "shared programs", "an.t.receipts": "receipts",
   "an.t.prices": "prices from receipts", "an.t.products": "products in the base", "an.t.communityProducts": "from the community", "an.t.pendingLabels": "labels waiting",
   "an.weekly": "Scans per week", "an.table": "Show table", "an.chart": "Show chart", "an.week": "Week", "an.scans": "Scans", "an.users": "People",
-  "an.empty": "No scans in the last 8 weeks.", "an.problems": "Most common problems", "an.products": "Most scanned products",
+  "an.empty": "No scans in the last 8 weeks.",
+  // household members
+  "fm.title": "For the household",
+  "fm.intro": "Add the people you shop for, each with a health profile (diabetes, blood pressure, celiac, pregnancy, kids…). Every scanned product then shows who it suits.",
+  "fm.addMember": "Add a person", "fm.add": "Add", "fm.namePh": "Name (e.g. Grandpa)", "fm.template": "Profile",
+  "fm.edit": "Edit", "fm.done": "Done", "fm.remove": "Remove",
+  "fm.disclaimer": "Profiles are a starting point based on general dietary guidance, not medical advice. Ask your doctor about your own limits.",
+  "fm.t.none": "My rules (default)", "fm.t.diabetes": "Diabetes", "fm.t.hypertension": "High blood pressure", "fm.t.heart": "Heart and cholesterol",
+  "fm.t.celiac": "Celiac disease", "fm.t.lactose": "Lactose intolerance", "fm.t.pregnancy": "Pregnancy", "fm.t.kids": "Children",
+  "fm.t.kidney": "Kidney disease (phosphates)", "fm.t.pku": "Phenylketonuria (aspartame)",
+ "an.problems": "Most common problems", "an.products": "Most scanned products",
 } as const;
 
 export type XKey = keyof typeof xEn;
@@ -168,5 +178,14 @@ export const xSr: Record<XKey, string> = {
   "an.t.users": "naloga", "an.t.items": "proizvoda u programima", "an.t.sharedPrograms": "deljenih programa", "an.t.receipts": "računa",
   "an.t.prices": "cena sa računa", "an.t.products": "proizvoda u bazi", "an.t.communityProducts": "iz zajednice", "an.t.pendingLabels": "deklaracija čeka",
   "an.weekly": "Skeniranja po nedeljama", "an.table": "Prikaži tabelu", "an.chart": "Prikaži grafikon", "an.week": "Nedelja", "an.scans": "Skeniranja", "an.users": "Ljudi",
-  "an.empty": "Nema skeniranja u poslednjih 8 nedelja.", "an.problems": "Najčešći problemi", "an.products": "Najčešće skenirani proizvodi",
+  "an.empty": "Nema skeniranja u poslednjih 8 nedelja.",
+  "fm.title": "Za ukućane",
+  "fm.intro": "Dodaj osobe za koje kupuješ, svaku sa zdravstvenim profilom (dijabetes, pritisak, celijakija, trudnoća, deca…). Za svaki skenirani proizvod videćeš kome odgovara.",
+  "fm.addMember": "Dodaj osobu", "fm.add": "Dodaj", "fm.namePh": "Ime (npr. Deda)", "fm.template": "Profil",
+  "fm.edit": "Izmeni", "fm.done": "Gotovo", "fm.remove": "Ukloni",
+  "fm.disclaimer": "Profili su polazna tačka po opštim preporukama za ishranu, a ne medicinski savet. Svoje granice proveri sa lekarom.",
+  "fm.t.none": "Moja pravila (osnovno)", "fm.t.diabetes": "Dijabetes", "fm.t.hypertension": "Visok pritisak", "fm.t.heart": "Srce i holesterol",
+  "fm.t.celiac": "Celijakija", "fm.t.lactose": "Intolerancija na laktozu", "fm.t.pregnancy": "Trudnoća", "fm.t.kids": "Deca",
+  "fm.t.kidney": "Bolest bubrega (fosfati)", "fm.t.pku": "Fenilketonurija (aspartam)",
+ "an.problems": "Najčešći problemi", "an.products": "Najčešće skenirani proizvodi",
 };

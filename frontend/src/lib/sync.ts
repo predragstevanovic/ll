@@ -487,6 +487,10 @@ function wipeLocal() {
   reportStore.replace(MAIN, null);
   collectionsState.replace({ collections: s.collections, meta: {}, spaces: [], active: MAIN });
   void l1.clearScans(true).then(notify);
+  // Household profiles belong to the account too (lib/members listens for this).
+  localStorage.removeItem("ll-members");
+  extraState = {};
+  window.dispatchEvent(new CustomEvent("ll:wipe"));
   p = { owner: null, mainId: null, loc: {}, dirty: [], dirtyReports: [], dirtyState: false };
   save();
 }
