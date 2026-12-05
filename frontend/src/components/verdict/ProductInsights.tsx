@@ -7,6 +7,7 @@ import { itemKey, report, useReport } from "@/lib/report";
 import { allSpaces, collections, localizeCols, spaceOf, useCollections } from "@/lib/collections";
 import { useT } from "@/lib/i18n";
 import { teaspoons, trafficLights, type Band } from "@/lib/traffic";
+import type { Grade } from "@/lib/nutriscore";
 import type { ProductMeta, RuleProfile, ScanView } from "@/lib/types";
 
 const NUTRI: Record<string, string> = { a: "#038141", b: "#85bb2f", c: "#fecb02", d: "#ee8100", e: "#e63e11" };
@@ -16,7 +17,7 @@ const BAND: Record<Band, string> = {
   HIGH: "border-fail/40 bg-fail/10 text-fail",
 };
 
-export function ProductHeader({ product }: { product: ProductMeta }) {
+export function ProductHeader({ product, grade }: { product: ProductMeta; grade: { grade: Grade; estimated: boolean } | null }) {
   const { t } = useT();
   return (
     <div className="mt-5 flex items-center gap-4">
@@ -27,7 +28,7 @@ export function ProductHeader({ product }: { product: ProductMeta }) {
       <div className="min-w-0 space-y-2">
         {product.brand && <div className="truncate text-[13px] text-ink-dim">{product.brand}</div>}
         <div className="flex flex-wrap items-center gap-2">
-          {product.nutriscore && <NutriScore grade={product.nutriscore} />}
+          {grade && <NutriScore {...grade} />}
           {product.nova && (
             <span title={t("ins.nova")} className={clsx("rounded-md border px-2 py-0.5 font-mono text-[11px]", product.nova === 4 ? "border-fail/40 text-fail" : product.nova === 3 ? "border-warn/40 text-warn" : "border-pass/40 text-pass")}>
               NOVA {product.nova}{product.nova === 4 ? ` · ${t("ins.upf")}` : ""}
@@ -40,19 +41,29 @@ export function ProductHeader({ product }: { product: ProductMeta }) {
   );
 }
 
-function NutriScore({ grade }: { grade: string }) {
+/** The A–E Nutri-Score strip; an estimate from the label is marked as such. */
+export function NutriScore({ grade, estimated }: { grade: Grade; estimated: boolean }) {
+  const { t } = useT();
+  const label = `Nutri-Score ${grade.toUpperCase()}${estimated ? ` (${t("ns.est")})` : ""}`;
   return (
-    <span className="inline-flex items-center overflow-hidden rounded-md border border-line" title={`Nutri-Score ${grade.toUpperCase()}`} aria-label={`Nutri-Score ${grade.toUpperCase()}`}>
-      <span className="px-1.5 font-mono text-[10px] text-ink-dim">NUTRI</span>
-      {"abcde".split("").map((g) => (
-        <span
-          key={g}
-          className={clsx("flex items-center justify-center font-display font-bold uppercase text-white transition-all", g === grade ? "h-6 w-6 text-[13px]" : "h-5 w-3.5 text-[9px] opacity-45")}
-          style={{ background: NUTRI[g] }}
-        >
-          {g}
-        </span>
-      ))}
+    <span className="inline-flex items-center gap-1.5" title={estimated ? t("ns.estHint") : label} aria-label={label}>
+      <span className="inline-flex items-center overflow-hidden rounded-lg border border-line bg-white p-0.5">
+        <span className="px-1.5 font-display text-[10px] font-bold tracking-[0.04em] text-[#555]">NUTRI-SCORE</span>
+        {"abcde".split("").map((g, i) => (
+          <span
+            key={g}
+            className={clsx(
+              "flex items-center justify-center font-display font-bold uppercase text-white transition-all",
+              g === grade ? "z-10 -my-0.5 h-8 w-7 rounded-md text-[17px] shadow-[0_0_0_2px_white]" : "h-6 w-5 text-[11px] opacity-50",
+              i === 0 && g !== grade && "rounded-l-md", i === 4 && g !== grade && "rounded-r-md",
+            )}
+            style={{ background: NUTRI[g] }}
+          >
+            {g}
+          </span>
+        ))}
+      </span>
+      {estimated && <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">{t("ns.est")}</span>}
     </span>
   );
 }

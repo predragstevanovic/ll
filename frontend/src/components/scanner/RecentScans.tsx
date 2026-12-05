@@ -13,6 +13,7 @@ import { useSyncStatus } from "@/lib/sync";
 import { COLORS, MAIN, collections, isStarter, spaceOf, useCollections, type Collection, type ScanMeta, type Space } from "@/lib/collections";
 import { localeOf, useT, type Key } from "@/lib/i18n";
 import { itemKey, report, useReport } from "@/lib/report";
+import { gradeOf } from "@/lib/nutriscore";
 import type { RuleProfile, ScanView, Status } from "@/lib/types";
 
 type Filter = "all" | Status | "fav";
@@ -294,7 +295,8 @@ function Card({ s, name, m, col, selecting, selected, inReport, onOpen, onEdit, 
     return () => document.removeEventListener("pointerdown", close);
   }, [menu]);
   const img = s.thumbnail ?? s.product?.imageUrl ?? undefined;
-  const ns = s.product?.nutriscore;
+  const g = gradeOf(s);
+  const ns = g?.grade;
   return (
     <motion.li
       layout
@@ -321,7 +323,7 @@ function Card({ s, name, m, col, selecting, selected, inReport, onOpen, onEdit, 
           <span className="mt-0.5 block truncate text-[12px] text-ink-faint">{[s.product?.brand, s.product?.barcode].filter(Boolean).join(" · ") || t("v.manual")}</span>
           <span className="mt-2 flex flex-wrap items-center gap-1.5">
             {s.status && <span className={clsx("rounded-full border px-2 py-0.5 text-[11px] font-medium", PILL[s.status])}>{t(`rep.s.${s.status}`)}</span>}
-            {ns && <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-white" style={{ background: NUTRI[ns] }}>{ns}</span>}
+            {ns && <span title={`Nutri-Score ${ns.toUpperCase()}${g?.estimated ? ` (${t("ns.est")})` : ""}`} className={clsx("rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-white", g?.estimated && "opacity-80")} style={{ background: NUTRI[ns] }}>{ns}{g?.estimated && "*"}</span>}
             {col && <span className="flex items-center gap-1 text-[11px] text-ink-dim"><span className="size-2 rounded-full" style={{ background: col.color }} />{col.name}</span>}
             {inReport && <span className="flex items-center gap-1 text-[11px] text-signal-ink"><Check className="size-3" />{t("act.inReport")}</span>}
           </span>

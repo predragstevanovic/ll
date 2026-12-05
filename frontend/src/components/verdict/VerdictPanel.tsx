@@ -9,7 +9,8 @@ import { hasKey, useT, type Key } from "@/lib/i18n";
 import { ruleText, summarize } from "@/lib/ruleText";
 import type { NutritionFacts, ScanView, TriggeredRule, RuleProfile } from "@/lib/types";
 import { ScrambleText } from "@/components/motion/ScrambleText";
-import { AtAGlance, ProductHeader, VerdictActions } from "./ProductInsights";
+import { AtAGlance, NutriScore, ProductHeader, VerdictActions } from "./ProductInsights";
+import { gradeOf } from "@/lib/nutriscore";
 import { STATUS_STYLE, StatusDot } from "./StatusBadge";
 
 const NUTRIENTS: { key: keyof NutritionFacts; label: Key; unit: string; sub?: boolean }[] = [
@@ -32,6 +33,7 @@ export function VerdictPanel({ scan, rules, inCompare = false, onCompare }: { sc
   const local = scan.source === "OFF" || scan.source === "MANUAL";
   const explanation = local ? summarize(scan, t) : scan.explanation;
   const hits = scan.triggeredRules.filter((r) => r.severity !== "PASS");
+  const grade = gradeOf(scan);
   const notes = scan.triggeredRules.filter((r) => r.severity === "PASS");
 
   return (
@@ -61,7 +63,7 @@ export function VerdictPanel({ scan, rules, inCompare = false, onCompare }: { sc
         <h3 className="mt-5 font-display text-2xl font-medium tracking-[-0.02em] text-ink">
           {scan.productName || t("v.unnamed")}
         </h3>
-        {scan.product && <ProductHeader product={scan.product} />}
+        {scan.product ? <ProductHeader product={scan.product} grade={grade} /> : grade && <div className="mt-5"><NutriScore {...grade} /></div>}
         <AtAGlance scan={scan} />
 
         <div className="mt-8 divide-y divide-line border-y border-line">
