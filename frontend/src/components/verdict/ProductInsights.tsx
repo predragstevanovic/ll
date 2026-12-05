@@ -4,6 +4,7 @@ import { useState } from "react";
 import clsx from "clsx";
 import { Check, ExternalLink, FilePlus2, GitCompareArrows, Share2 } from "lucide-react";
 import { itemKey, report, useReport } from "@/lib/report";
+import { allSpaces, collections, localizeCols, spaceOf, useCollections } from "@/lib/collections";
 import { useT } from "@/lib/i18n";
 import { teaspoons, trafficLights, type Band } from "@/lib/traffic";
 import type { ProductMeta, RuleProfile, ScanView } from "@/lib/types";
@@ -124,11 +125,44 @@ export function VerdictActions({ scan, rules, explanation, inCompare, onCompare 
       <button onClick={share} className="btn-ghost h-10 px-4 text-[14px]">
         {shared ? <Check className="size-4" /> : <Share2 className="size-4" />} {shared ? t("act.copied") : t("act.share")}
       </button>
+      <Categorize hash={scan.clientHash} />
       {scan.product && (
         <a href={scan.product.offUrl} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-[13px] text-ink-dim transition hover:text-ink">
           {t("act.source")} <ExternalLink className="size-3.5" />
         </a>
       )}
+    </div>
+  );
+}
+
+/** Which program the product is in and its category: the same ones as in Recent scans and the report. */
+function Categorize({ hash }: { hash?: string }) {
+  const { t } = useT();
+  const { collections: rawCols, meta, spaces } = useCollections();
+  if (!hash) return null;
+  const m = meta[hash];
+  const program = allSpaces(spaces, t).find((x) => x.id === spaceOf(m));
+  return (
+    <div className="flex w-full flex-wrap items-center gap-1.5 pt-2 text-[12px]">
+      {program && (
+        <span className="mr-1 inline-flex items-center gap-1.5 text-ink-faint">
+          <span className="size-2 rounded-full" style={{ background: program.color }} /> {t("act.inProgram", { p: program.name })} ·
+        </span>
+      )}
+      <span className="text-ink-faint">{t("act.category")}:</span>
+      {localizeCols(rawCols, t).map((c) => {
+        const on = m?.col === c.id;
+        return (
+          <button
+            key={c.id}
+            aria-pressed={on}
+            onClick={() => collections.setMeta([hash], { col: on ? undefined : c.id })}
+            className={clsx("inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 transition", on ? "border-signal bg-signal/15 text-ink" : "border-line text-ink-dim hover:text-ink")}
+          >
+            <span className="size-2 rounded-full" style={{ background: c.color }} /> {c.name}
+          </button>
+        );
+      })}
     </div>
   );
 }

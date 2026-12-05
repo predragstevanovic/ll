@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { MAIN, activeSpace, subscribeCollections } from "./collections";
+import { MAIN, activeSpace, collections, subscribeCollections } from "./collections";
 import { getCountry } from "./country";
 import type { T } from "./i18n";
 import { fetchProduct, rankAlternatives, searchCategory } from "./off";
@@ -126,6 +126,8 @@ export const report = {
       ? cur.items.map((i) => (i.key === item.key ? { ...item, categoryId: i.categoryId, col: i.col } : i))
       : [...cur.items, item];
     write({ ...cur, items, rules });
+    // The report belongs to the open program: the product goes into that program's list too.
+    if (item.hash) collections.claim(item.hash);
     return true;
   },
   remove: (key: string) => { const cur = read(); write({ ...cur, items: cur.items.filter((i) => i.key !== key) }); },

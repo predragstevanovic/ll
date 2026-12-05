@@ -146,11 +146,14 @@ export const collections = {
   switchSpace(id: string) {
     write({ ...read(), active: id });
   },
-  /** Newly scanned products land in the list that is active right now. */
+  /**
+   * A product scanned (or added to the report) lands in the program that is open right now,
+   * also when it was in another program before: you find it where you are working.
+   */
   claim(hash: string) {
     const s = read();
-    const active = s.active ?? MAIN;
-    if (active === MAIN || s.meta[hash]?.space) return;
-    write({ ...s, meta: { ...s.meta, [hash]: { ...s.meta[hash], space: active } } });
+    const active = activeSpace();
+    if (spaceOf(s.meta[hash]) === active) return;
+    write({ ...s, meta: { ...s.meta, [hash]: { ...s.meta[hash], space: active === MAIN ? undefined : active } } });
   },
 };
