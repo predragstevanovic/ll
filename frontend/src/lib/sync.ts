@@ -340,6 +340,7 @@ export async function pull(migrate = false) {
     if (migrate && !r.report && reportStore.get(space).items.length) { p.dirtyReports.push(space); continue; }
     reportStore.replace(space, r.report);
   }
+  for (const r of rows) window.dispatchEvent(new CustomEvent("ll:remote-list", { detail: { space: localId(r), list: r.list ?? [] } }));
   lastPull = Date.now();
   save();
   notify();
@@ -391,6 +392,7 @@ function applyProgram(row: ProgramRow) {
   }
   const space = localId(row);
   if (!p.dirtyReports.includes(space)) reportStore.replace(space, row.report);
+  window.dispatchEvent(new CustomEvent("ll:remote-list", { detail: { space, list: row.list ?? [] } }));
   window.dispatchEvent(new Event("ll:programs"));
 }
 
@@ -493,6 +495,16 @@ function wipeLocal() {
   window.dispatchEvent(new CustomEvent("ll:wipe"));
   p = { owner: null, mainId: null, loc: {}, dirty: [], dirtyReports: [], dirtyState: false };
   save();
+}
+
+/** Shopping list of a program (lib/shopping debounces). Signed out: stays on the device. */
+export async function pushList(space: string, list: unknown[]) {
+  const id = serverId(space);
+  if (!user || !id || !programs.has(id)) return;
+  const { error } = await sb().from("programs").update({ list }).eq("id", id);
+  if (error) throw error;
+  const row = programs.get(id);
+  if (row) row.list = list;
 }
 
 // ── sharing ─────────────────────────────────────────────────────────

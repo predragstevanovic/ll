@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { FileText, LogIn, Plus, Printer, ScanBarcode } from "lucide-react";
+import { Bot, FileText, ListChecks, LogIn, Plus, Printer, ReceiptText, ScanBarcode } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { supabaseConfigured } from "@/lib/supabase";
 import { useT } from "@/lib/i18n";
@@ -52,6 +52,11 @@ export function ActionDock() {
     if (path === "/") window.dispatchEvent(new CustomEvent("ll:scan"));
     else router.push("/?scan=1");
   };
+  /** Sheets that live on the home page: open them there, or go home and open. */
+  const sheet = (name: string) => () => {
+    if (path === "/") window.dispatchEvent(new CustomEvent(`ll:${name}`, { detail: null }));
+    else router.push(`/?${name}=1`);
+  };
   const print = () => {
     if (path === "/report") window.print();
     else router.push("/report");
@@ -59,6 +64,9 @@ export function ActionDock() {
 
   const actions = [
     { key: "scan", icon: ScanBarcode, label: t("dock.scan"), run: scan, primary: true },
+    ...(supabaseConfigured ? [{ key: "assistant", icon: Bot, label: t("dock.assistant"), run: sheet("assistant") }] : []),
+    { key: "list", icon: ListChecks, label: t("dock.list"), run: sheet("list") },
+    { key: "receipt", icon: ReceiptText, label: t("dock.receipt"), run: sheet("receipt") },
     { key: "report", icon: FileText, label: items.length ? t("dock.report", { n: items.length }) : t("dock.reportShort"), run: () => router.push("/report") },
     ...(items.length ? [{ key: "print", icon: Printer, label: t("dock.print"), run: print }] : []),
     ...(supabaseConfigured && ready && !session ? [{ key: "login", icon: LogIn, label: t("auth.signIn"), run: () => router.push("/login") }] : []),

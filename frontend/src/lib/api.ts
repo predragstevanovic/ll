@@ -101,3 +101,40 @@ export function askLabel(body: { productName: string; nutrition: NutritionFacts;
     body: JSON.stringify({ ...body, rules: serverRules, lang: currentLang() }),
   });
 }
+
+// ── shopping assistant (sign-in required: the backend checks the Supabase JWT) ──
+
+export interface ChatTurn { role: "user" | "assistant"; text: string }
+export interface AssistantReply {
+  reply: string;
+  steps: { tool: string; summary: string }[];
+  actions: { type: "list_add"; items: string[] }[];
+  model: string; ms: number; promptTokens: number; completionTokens: number;
+}
+
+export function askAssistant(messages: ChatTurn[], context: unknown, token: string, signal?: AbortSignal) {
+  return call<AssistantReply>("/api/v1/assistant/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ messages, context, lang: currentLang() }),
+    signal,
+  });
+}
+
+export function weeklyInsight(stats: Record<string, unknown>, signal?: AbortSignal) {
+  return call<{ text: string; model: string; cached: boolean }>("/api/v1/insights/weekly", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ stats, lang: currentLang() }),
+    signal,
+  });
+}
+
+export function coachBrief(stats: Record<string, unknown>, token: string, signal?: AbortSignal) {
+  return call<{ text: string; model: string; cached: boolean }>("/api/v1/coach/brief", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ stats, lang: currentLang() }),
+    signal,
+  });
+}

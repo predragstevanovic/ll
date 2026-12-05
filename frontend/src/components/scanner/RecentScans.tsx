@@ -8,6 +8,7 @@ import {
   Square, Star, Trash2, Users, X,
 } from "lucide-react";
 import { ProgramShare, SyncBadge } from "@/components/sync/ProgramShare";
+import { ShoppingButton } from "@/components/shopping/ShoppingList";
 import { useSyncStatus } from "@/lib/sync";
 import { COLORS, MAIN, collections, isStarter, spaceOf, useCollections, type Collection, type ScanMeta, type Space } from "@/lib/collections";
 import { localeOf, useT, type Key } from "@/lib/i18n";
@@ -133,7 +134,10 @@ export function RecentScans({ scans: raw, rules, onOpen, onRemove, onClear, onSc
             {t("rs.heading")} <span className="text-ink-faint num">{scans.length}</span>
           </h3>
           <SpaceSwitcher spaces={spaces} active={active} counts={perSpace} onSwitch={switchTo} onNew={() => setSpaceEditor("new")} onEdit={(sp) => setSpaceEditor(sp)} />
-          <div><SyncBadge space={spaces.find((x) => x.id === active)} /></div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <ShoppingButton space={active} onOpen={() => window.dispatchEvent(new Event("ll:list"))} />
+            <SyncBadge space={spaces.find((x) => x.id === active)} />
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <AddMenu onScan={onScan} onManual={onManual} onBarcode={onBarcode} onNewSpace={() => setSpaceEditor("new")} onNewGroup={() => setColEditor("new")} />
