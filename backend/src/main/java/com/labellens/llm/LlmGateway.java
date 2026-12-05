@@ -18,5 +18,25 @@ public interface LlmGateway {
 
     Extraction extract(byte[] image, String mediaType);
 
+    /** Typed JSON answer (structured outputs): the schema is derived from {@code type}. */
+    <T> T structured(String modelId, String systemPrompt, String userPrompt, Class<T> type);
+
+    /** One tool the agent may call; {@code schema} is a JSON Schema object (properties + required). */
+    record ToolSpec(String name, String description, java.util.Map<String, Object> properties, java.util.List<String> required) {}
+
+    /** Runs a tool call on our side; returns the result text (JSON) shown to the model. */
+    @FunctionalInterface
+    interface ToolExecutor { String run(String tool, java.util.Map<String, Object> input); }
+
+    record ChatTurn(String role, String text) {}
+
+    record AgentStep(String tool, java.util.Map<String, Object> input) {}
+
+    record AgentResult(String text, java.util.List<AgentStep> steps, Usage usage, boolean refused) {}
+
+    /** Manual tool-use loop: the model calls our tools until it answers (or {@code maxSteps} is reached). */
+    AgentResult agent(String modelId, String systemPrompt, java.util.List<ChatTurn> history, java.util.List<ToolSpec> tools,
+                      ToolExecutor executor, int maxSteps);
+
     Explanation explain(String modelId, String systemPrompt, String userPrompt);
 }

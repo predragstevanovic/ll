@@ -33,6 +33,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/v1/profile/**").authenticated()
                         .requestMatchers("/api/v1/scans/**", "/api/v1/telemetry/**").permitAll()
+                        // Sign-in is checked inside where needed (assistant, coach brief).
+                        .requestMatchers("/api/v1/receipts/**", "/api/v1/assistant/**", "/api/v1/insights/**", "/api/v1/coach/**").permitAll()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()))
                 .build();

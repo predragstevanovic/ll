@@ -63,6 +63,17 @@ class AgentRuntimeHarnessTest {
             return new Explanation(explanation, new Usage(modelId, 800, 120, 20), false);
         }
 
+        @Override
+        public <T> T structured(String modelId, String systemPrompt, String userPrompt, Class<T> type) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public AgentResult agent(String modelId, String systemPrompt, List<ChatTurn> history, List<ToolSpec> tools,
+                                 ToolExecutor executor, int maxSteps) {
+            throw new UnsupportedOperationException();
+        }
+
         private static void sleep(long ms) {
             try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         }

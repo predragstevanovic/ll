@@ -13,8 +13,14 @@ import com.anthropic.models.messages.StructuredMessage;
 import com.anthropic.models.messages.StructuredMessageCreateParams;
 import com.anthropic.models.messages.TextBlockParam;
 import com.labellens.config.LabelLensProperties;
+import com.anthropic.models.messages.MessageParam;
+import com.anthropic.models.messages.Tool;
+import com.anthropic.models.messages.ToolResultBlockParam;
+import com.anthropic.models.messages.ToolUseBlock;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /** Claude adapter: vision extraction with structured outputs + grounded explanations. */
@@ -102,5 +108,109 @@ public class AnthropicLlmGateway implements LlmGateway {
         var usage = response.usage();
         return new Explanation(text,
                 new Usage(response.model().asString(), usage.inputTokens(), usage.outputTokens(), ms), refused);
+    }
+
+    @Override
+    public <T> T structured(String modelId, String systemPrompt, String userPrompt, Class<T> type) {
+        StructuredMessageCreateParams<T> params = MessageCreateParams.builder()
+                .model(modelId)
+                .maxTokens(8000L)
+                .system(systemPrompt)
+                .outputConfig(type)
+                .addUserMessage(userPrompt)
+                .build();
+        StructuredMessage<T> response = client.messages().create(params);
+        return response.content().stream()
+                .flatMap(block -> block.text().stream())
+                .map(typed -> typed.text())
+                .findFirst()
+                .orElseThrow(() -> new LlmException("Structured call returned no content (stop_reason="
+                        + response.stopReason().map(Object::toString).orElse("?") + ")"));
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public AgentResult agent(String modelId, String systemPrompt, List<ChatTurn> history, List<ToolSpec> tools,
+                             ToolExecutor executor, int maxSteps) {
+        long t0 = System.nanoTime();
+        List<Tool> defs = tools.stream().map(t -> Tool.builder()
+                .name(t.name())
+                .description(t.description())
+                .inputSchema(Tool.InputSchema.builder()
+                        .properties(props(t.properties()))
+                        .required(t.required())
+                        .build())
+                .build()).toList();
+
+        List<MessageParam> messages = new ArrayList<>();
+        for (ChatTurn turn : history) {
+            messages.add("assistant".equals(turn.role())
+                    ? MessageParam.ofAssistant(turn.text())
+                    : MessageParam.ofUser(turn.text()));
+        }
+
+        List<AgentStep> steps = new ArrayList<>();
+        long in = 0, out = 0;
+        String model = modelId;
+        for (int i = 0; i <= maxSteps; i++) {
+            MessageCreateParams.Builder b = MessageCreateParams.builder()
+                    .model(modelId)
+                    .maxTokens(16000L)
+                    .system(systemPrompt)
+                    .outputConfig(OutputConfig.builder().effort(OutputConfig.Effort.LOW).build())
+                    .messages(messages);
+            // The last round gets no tools: the model must answer with what it has.
+            if (i < maxSteps) defs.forEach(b::addTool);
+            if (modelId.equals(props.reasoningModel())) {
+                b.putAdditionalHeader("anthropic-beta", "server-side-fallback-2026-07-01")
+                 .putAdditionalBodyProperty("fallbacks", JsonValue.from("default"));
+            }
+            Message response = client.messages().create(b.build());
+            in += response.usage().inputTokens();
+            out += response.usage().outputTokens();
+            model = response.model().asString();
+
+            if (response.stopReason().map(StopReason.REFUSAL::equals).orElse(false)) {
+                return new AgentResult("", steps, usage(model, in, out, t0), true);
+            }
+            List<ToolUseBlock> calls = response.content().stream().flatMap(c -> c.toolUse().stream()).toList();
+            if (calls.isEmpty() || !response.stopReason().map(StopReason.TOOL_USE::equals).orElse(false)) {
+                String text = response.content().stream().flatMap(c -> c.text().stream()).map(t -> t.text())
+                        .collect(Collectors.joining("\n")).trim();
+                return new AgentResult(text, steps, usage(model, in, out, t0), false);
+            }
+            messages.add(response.toParam());
+            List<ContentBlockParam> results = new ArrayList<>();
+            for (ToolUseBlock call : calls) {
+                Map<String, Object> input = call._input().convert(Map.class);
+                if (input == null) input = Map.of();
+                steps.add(new AgentStep(call.name(), input));
+                String result;
+                boolean error = false;
+                try {
+                    result = executor.run(call.name(), input);
+                } catch (RuntimeException e) {
+                    result = "{\"error\":\"" + String.valueOf(e.getMessage()).replace("\"", "'") + "\"}";
+                    error = true;
+                }
+                results.add(ContentBlockParam.ofToolResult(ToolResultBlockParam.builder()
+                        .toolUseId(call.id())
+                        .content(result)
+                        .isError(error)
+                        .build()));
+            }
+            messages.add(MessageParam.ofUserOfContentBlockParams(results));
+        }
+        return new AgentResult("", steps, usage(model, in, out, t0), false);
+    }
+
+    private static Usage usage(String model, long in, long out, long t0) {
+        return new Usage(model, in, out, (System.nanoTime() - t0) / 1_000_000);
+    }
+
+    private static Tool.InputSchema.Properties props(Map<String, Object> properties) {
+        Tool.InputSchema.Properties.Builder b = Tool.InputSchema.Properties.builder();
+        properties.forEach((k, v) -> b.putAdditionalProperty(k, JsonValue.from(v)));
+        return b.build();
     }
 }

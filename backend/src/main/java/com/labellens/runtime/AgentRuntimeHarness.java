@@ -54,12 +54,12 @@ public class AgentRuntimeHarness {
                        long promptTokens, long completionTokens, BigDecimal costUsd, String extractModel, String lang) {}
 
     /** UI languages the explanation can be written in; anything else falls back to English. */
-    static final java.util.Map<String, String> LANGUAGES = java.util.Map.of(
+    public static final java.util.Map<String, String> LANGUAGES = java.util.Map.of(
             "en", "English",
             "sr", "Serbian, ekavian, Latin script (for example: dete, mleko, so, belančevine; never ijekavian or Croatian words)",
             "de", "German", "es", "Spanish", "fr", "French", "it", "Italian");
 
-    static String lang(String raw) {
+    public static String lang(String raw) {
         String l = raw == null ? "en" : raw.strip().toLowerCase(Locale.ROOT);
         if (l.length() > 2) l = l.substring(0, 2);
         return LANGUAGES.containsKey(l) ? l : "en";
